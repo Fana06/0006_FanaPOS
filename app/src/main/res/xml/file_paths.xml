@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <files-path
+        name="internal_receipts"
+        path="receipts/" />
+    <files-path
+        name="product_images"
+        path="product_images/" />
+    <external-files-path
+        name="external_receipts"
+        path="Documents/receipts/" />
+</paths>
