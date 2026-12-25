@@ -3,11 +3,11 @@ package com.fana06.fanapos.ui.navigation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.PointOfSale
-import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -60,11 +60,11 @@ private data class BottomTab(
 )
 
 private val bottomTabs = listOf(
-    BottomTab(Routes.TAB_DASHBOARD, "Beranda", Icons.Default.Dashboard),
+    BottomTab(Routes.TAB_DASHBOARD, "Menu", Icons.Default.Dashboard),
     BottomTab(Routes.TAB_KASIR, "Kasir", Icons.Default.PointOfSale),
-    BottomTab(Routes.TAB_PRODUK, "Produk", Icons.Default.Inventory2),
-    BottomTab(Routes.TAB_KEUANGAN, "Keuangan", Icons.Default.AccountBalanceWallet),
-    BottomTab(Routes.TAB_RIWAYAT, "Laporan", Icons.Default.ReceiptLong)
+    BottomTab(Routes.TAB_PRODUK, "Barang", Icons.Default.Inventory2),
+    BottomTab(Routes.TAB_KEUANGAN, "Uang", Icons.Default.AccountBalanceWallet),
+    BottomTab(Routes.TAB_RIWAYAT, "Laporan", Icons.AutoMirrored.Filled.ReceiptLong)
 )
 
 @Composable

@@ -21,28 +21,29 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -73,6 +74,7 @@ import com.fana06.fanapos.ui.viewmodel.RiwayatLaporanUiState
 import com.fana06.fanapos.ui.viewmodel.RiwayatLaporanViewModel
 import com.fana06.fanapos.utils.Formatters
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RiwayatLaporanScreen(
     uiState: RiwayatLaporanUiState,
@@ -95,16 +97,16 @@ fun RiwayatLaporanScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        TabRow(selectedTabIndex = selectedTab) {
+        PrimaryTabRow(selectedTabIndex = selectedTab) {
             Tab(
                 selected = selectedTab == 0,
                 onClick = { selectedTab = 0 },
-                text = { Text("Riwayat Transaksi") }
+                text = { Text("Daftar Nota", style = MaterialTheme.typography.titleSmall) }
             )
             Tab(
                 selected = selectedTab == 1,
                 onClick = { selectedTab = 1 },
-                text = { Text("Laporan Penjualan") }
+                text = { Text("Laporan Usaha", style = MaterialTheme.typography.titleSmall) }
             )
         }
 
@@ -126,7 +128,7 @@ fun RiwayatLaporanScreen(
                 SearchBarField(
                     query = uiState.searchQuery,
                     onQueryChange = viewModel::onSearchChange,
-                    placeholder = "Cari kode transaksi atau metode bayar..."
+                    placeholder = "Cari nomor nota atau cara bayar..."
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
@@ -145,19 +147,20 @@ fun RiwayatLaporanScreen(
 
             if (uiState.transactions.isEmpty() && !uiState.isLoadingHistory) {
                 EmptyStateBox(
-                    title = "Belum ada riwayat transaksi",
-                    subtitle = "Transaksi yang dilakukan di Kasir akan muncul di sini"
+                    title = "Belum ada daftar nota penjualan",
+                    subtitle = "Nota penjualan dari menu Kasir akan muncul di sini"
                 )
             } else {
                 LazyColumn(
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(uiState.transactions, key = { it.idTransaksi }) { trx ->
                         val isDone = trx.status == "selesai"
                         Card(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { viewModel.openDetail(trx.idTransaksi) }
@@ -165,39 +168,41 @@ fun RiwayatLaporanScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(12.dp),
+                                    .padding(14.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(trx.kodeTransaksi, fontWeight = FontWeight.SemiBold)
+                                    Text(trx.kodeTransaksi, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                     Text(
                                         text = "${Formatters.formatDateTime(trx.tanggal)} • ${trx.metodeBayar}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                    Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = "${trx.totalQty} item",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        text = "${trx.totalQty} barang • Ketuk untuk lihat / cetak nota",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
                                         text = Formatters.formatRupiah(trx.totalHarga),
+                                        style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Surface(
                                         color = if (isDone) SuccessContainer else RoseContainer,
-                                        shape = RoundedCornerShape(6.dp)
+                                        shape = RoundedCornerShape(8.dp)
                                     ) {
                                         Text(
                                             text = trx.status.uppercase(),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = if (isDone) SuccessGreen else RoseError,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                         )
                                     }
                                 }
@@ -212,6 +217,8 @@ fun RiwayatLaporanScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item {
+                    Text("Pilih Rentang Waktu:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Spacer(modifier = Modifier.height(6.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(ReportPeriodPreset.entries) { preset ->
                             FilterChip(
@@ -237,9 +244,9 @@ fun RiwayatLaporanScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             MetricCard(
-                                title = "Jumlah Transaksi",
-                                value = "${rep.ringkasan.jumlahTransaksi} trx",
-                                icon = Icons.Default.ReceiptLong,
+                                title = "Jumlah Pembeli",
+                                value = "${rep.ringkasan.jumlahTransaksi} nota",
+                                icon = Icons.AutoMirrored.Filled.ReceiptLong,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -251,13 +258,13 @@ fun RiwayatLaporanScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             MetricCard(
-                                title = "Rata-rata/Trx",
+                                title = "Rata-rata Belanja",
                                 value = Formatters.formatRupiah(rep.ringkasan.rataRataTransaksi),
                                 icon = Icons.Default.Assessment,
                                 modifier = Modifier.weight(1f)
                             )
                             MetricCard(
-                                title = "Laba Bersih",
+                                title = "Untung Bersih",
                                 value = Formatters.formatRupiah(rep.ringkasan.labaBersih),
                                 icon = Icons.Default.AccountBalanceWallet,
                                 accentColor = if (rep.ringkasan.labaBersih >= 0) SuccessGreen else RoseError,
@@ -269,24 +276,25 @@ fun RiwayatLaporanScreen(
                     if (rep.metodeBayar.isNotEmpty()) {
                         item {
                             Card(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                             ) {
                                 Column(
                                     modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text("Per Metode Pembayaran", fontWeight = FontWeight.SemiBold)
+                                    Text("Berdasarkan Cara Bayar", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                     HorizontalDivider()
                                     rep.metodeBayar.forEach { m ->
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
-                                            Text("${m.metodeBayar} (${m.jumlahTransaksi}x)")
+                                            Text("${m.metodeBayar} (${m.jumlahTransaksi} kali)", style = MaterialTheme.typography.bodyMedium)
                                             Text(
                                                 Formatters.formatRupiah(m.totalPenjualan),
-                                                fontWeight = FontWeight.Medium
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Bold
                                             )
                                         }
                                     }
@@ -298,14 +306,14 @@ fun RiwayatLaporanScreen(
                     if (rep.produkTerlaris.isNotEmpty()) {
                         item {
                             Card(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                             ) {
                                 Column(
                                     modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text("Produk Terlaris", fontWeight = FontWeight.SemiBold)
+                                    Text("Barang Paling Laris", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                     HorizontalDivider()
                                     rep.produkTerlaris.forEach { prod ->
                                         Row(
@@ -313,16 +321,17 @@ fun RiwayatLaporanScreen(
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
                                             Column(modifier = Modifier.weight(1f)) {
-                                                Text(prod.namaProduk, fontWeight = FontWeight.Medium)
+                                                Text(prod.namaProduk, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                                                 Text(
-                                                    "${prod.totalTerjual} ${prod.satuan} terjual",
+                                                    "Terjual ${prod.totalTerjual} ${prod.satuan}",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             }
                                             Text(
                                                 Formatters.formatRupiah(prod.totalPendapatan),
-                                                fontWeight = FontWeight.SemiBold,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.primary
                                             )
                                         }
@@ -335,24 +344,25 @@ fun RiwayatLaporanScreen(
                     if (rep.penjualanHarian.isNotEmpty()) {
                         item {
                             Card(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                             ) {
                                 Column(
                                     modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text("Rekap Penjualan Harian", fontWeight = FontWeight.SemiBold)
+                                    Text("Catatan Jualan Per Hari", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                     HorizontalDivider()
                                     rep.penjualanHarian.forEach { day ->
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
-                                            Text("${Formatters.formatDateTime(day.tanggal)} (${day.jumlahTransaksi} trx)")
+                                            Text("${Formatters.formatDateTime(day.tanggal)} (${day.jumlahTransaksi} nota)", style = MaterialTheme.typography.bodyMedium)
                                             Text(
                                                 Formatters.formatRupiah(day.totalPenjualan),
-                                                fontWeight = FontWeight.Medium
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Bold
                                             )
                                         }
                                     }
@@ -374,7 +384,7 @@ fun RiwayatLaporanScreen(
                         LocalFileStorage.openPdf(context, file).onFailure {
                             Toast.makeText(
                                 context,
-                                "Nota disimpan di ${file.name}, pasang pembaca PDF untuk membukanya",
+                                "Nota disimpan di ${file.name}, pasang aplikasi pembaca PDF untuk membukanya",
                                 Toast.LENGTH_LONG
                             ).show()
                         }
@@ -398,9 +408,9 @@ fun RiwayatLaporanScreen(
 
     confirmCancelId?.let { id ->
         ConfirmDeleteDialog(
-            title = "Batalkan Transaksi",
-            message = "Membatalkan transaksi akan mengembalikan stok produk terkait. Lanjutkan?",
-            confirmText = "Batalkan Transaksi",
+            title = "Batalkan Penjualan",
+            message = "Jika penjualan dibatalkan, stok barang akan dikembalikan seperti semula. Lanjutkan?",
+            confirmText = "Ya, Batalkan",
             onConfirm = {
                 viewModel.cancelTransaction(id)
                 confirmCancelId = null
@@ -411,8 +421,8 @@ fun RiwayatLaporanScreen(
 
     confirmDeleteId?.let { id ->
         ConfirmDeleteDialog(
-            title = "Hapus Transaksi",
-            message = "Apakah Anda yakin ingin menghapus permanen transaksi ini?",
+            title = "Hapus Nota",
+            message = "Apakah Anda yakin ingin menghapus nota penjualan ini?",
             onConfirm = {
                 viewModel.deleteTransaction(id)
                 confirmDeleteId = null
@@ -435,7 +445,7 @@ private fun TransaksiDetailDialog(
         onDismissRequest = onDismiss,
         title = {
             Column {
-                Text(detail.kodeTransaksi, fontWeight = FontWeight.Bold)
+                Text(detail.kodeTransaksi, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
                     text = "${Formatters.formatDateTime(detail.tanggal)} • ${detail.status.uppercase()}",
                     style = MaterialTheme.typography.bodySmall,
@@ -448,7 +458,7 @@ private fun TransaksiDetailDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Metode Pembayaran: ${detail.metodeBayar}", style = MaterialTheme.typography.bodyMedium)
+                Text("Cara Bayar: ${detail.metodeBayar}", style = MaterialTheme.typography.bodyMedium)
                 HorizontalDivider()
                 detail.items.forEach { item ->
                     Row(
@@ -456,13 +466,13 @@ private fun TransaksiDetailDialog(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(item.namaProduk, fontWeight = FontWeight.Medium)
+                            Text(item.namaProduk, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                             Text(
                                 "${item.jumlah} ${item.satuan} x ${Formatters.formatRupiah(item.hargaSatuan)}",
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
-                        Text(Formatters.formatRupiah(item.subtotal), fontWeight = FontWeight.SemiBold)
+                        Text(Formatters.formatRupiah(item.subtotal), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                     }
                 }
                 HorizontalDivider()
@@ -470,48 +480,60 @@ private fun TransaksiDetailDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Total Harga", fontWeight = FontWeight.Bold)
+                    Text("Total Belanja", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Text(
                         Formatters.formatRupiah(detail.totalHarga),
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(onClick = onOpenPdf, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Nota PDF")
-                    }
-                    OutlinedButton(onClick = onSharePdf, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Bagikan")
-                    }
+                Spacer(modifier = Modifier.height(4.dp))
+                Button(
+                    onClick = onOpenPdf,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                ) {
+                    Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Buka Nota PDF")
+                }
+                OutlinedButton(
+                    onClick = onSharePdf,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                ) {
+                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Kirim / Bagikan Nota")
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    if (detail.status == "selesai") {
-                        OutlinedButton(
-                            onClick = onCancel,
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = RoseError)
-                        ) {
-                            Icon(Icons.Default.Cancel, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Batalkan")
-                        }
-                    }
+                if (detail.status == "selesai") {
                     OutlinedButton(
-                        onClick = onDelete,
-                        modifier = Modifier.weight(1f),
+                        onClick = onCancel,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = RoseError)
                     ) {
-                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Hapus")
+                        Icon(Icons.Default.Cancel, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Batalkan Penjualan")
                     }
+                }
+                OutlinedButton(
+                    onClick = onDelete,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = RoseError)
+                ) {
+                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Hapus Nota")
                 }
             }
         },
