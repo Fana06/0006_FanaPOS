@@ -5,7 +5,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 
 object Formatters {
-    private val indonesiaLocale = Locale("in", "ID")
+    private val indonesiaLocale: Locale = Locale.forLanguageTag("id-ID")
     private val currencyFormat = NumberFormat.getCurrencyInstance(indonesiaLocale).apply {
         maximumFractionDigits = 0
     }
