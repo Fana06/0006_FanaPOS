@@ -8,6 +8,8 @@ import com.fana06.fanapos.data.model.ProdukRequest
 import com.fana06.fanapos.data.repository.ApiResult
 import com.fana06.fanapos.data.repository.KategoriRepository
 import com.fana06.fanapos.data.repository.ProdukRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,13 +18,16 @@ import kotlinx.coroutines.launch
 
 data class ProdukKategoriUiState(
     val isLoading: Boolean = false,
+    val isSaving: Boolean = false,
     val kategoriList: List<KategoriDto> = emptyList(),
     val produkList: List<ProdukDto> = emptyList(),
     val searchQuery: String = "",
     val selectedKategoriFilter: Int? = null,
     val lowStockOnly: Boolean = false,
     val errorMessage: String? = null,
-    val successMessage: String? = null
+    val dialogError: String? = null,
+    val successMessage: String? = null,
+    val saveCompletedEvent: Int = 0
 )
 
 class ProdukKategoriViewModel(
@@ -33,8 +38,16 @@ class ProdukKategoriViewModel(
     private val _uiState = MutableStateFlow(ProdukKategoriUiState())
     val uiState: StateFlow<ProdukKategoriUiState> = _uiState.asStateFlow()
 
+    private var searchJob: Job? = null
+    private var produkJob: Job? = null
+    private var kategoriJob: Job? = null
+
     fun clearMessages() {
-        _uiState.update { it.copy(errorMessage = null, successMessage = null) }
+        _uiState.update { it.copy(errorMessage = null, dialogError = null, successMessage = null) }
+    }
+
+    fun clearDialogError() {
+        _uiState.update { it.copy(dialogError = null) }
     }
 
     fun refreshAll() {
@@ -44,8 +57,12 @@ class ProdukKategoriViewModel(
 
     fun onSearchChange(query: String) {
         _uiState.update { it.copy(searchQuery = query) }
-        loadProduk()
-        loadKategori(query)
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            delay(300)
+            loadProduk()
+            loadKategori(query)
+        }
     }
 
     fun onSelectKategoriFilter(idKategori: Int?) {
@@ -59,7 +76,8 @@ class ProdukKategoriViewModel(
     }
 
     fun loadKategori(search: String? = _uiState.value.searchQuery) {
-        viewModelScope.launch {
+        kategoriJob?.cancel()
+        kategoriJob = viewModelScope.launch {
             when (val res = kategoriRepository.list(search)) {
                 is ApiResult.Success -> _uiState.update { it.copy(kategoriList = res.data) }
                 is ApiResult.Error -> _uiState.update { it.copy(errorMessage = res.message) }
@@ -69,7 +87,8 @@ class ProdukKategoriViewModel(
 
     fun loadProduk() {
         val state = _uiState.value
-        viewModelScope.launch {
+        produkJob?.cancel()
+        produkJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             when (
                 val res = produkRepository.list(
@@ -86,11 +105,11 @@ class ProdukKategoriViewModel(
 
     fun saveKategori(editingId: Int?, nama: String, deskripsi: String?) {
         if (nama.trim().isEmpty()) {
-            _uiState.update { it.copy(errorMessage = "Nama kategori wajib diisi") }
+            _uiState.update { it.copy(dialogError = "Nama kelompok barang wajib diisi") }
             return
         }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update { it.copy(isSaving = true, dialogError = null, errorMessage = null) }
             val res = if (editingId == null) {
                 kategoriRepository.create(nama, deskripsi)
             } else {
@@ -100,14 +119,16 @@ class ProdukKategoriViewModel(
                 is ApiResult.Success -> {
                     _uiState.update {
                         it.copy(
-                            isLoading = false,
-                            successMessage = if (editingId == null) "Kategori ditambahkan" else "Kategori diperbarui"
+                            isSaving = false,
+                            dialogError = null,
+                            saveCompletedEvent = it.saveCompletedEvent + 1,
+                            successMessage = if (editingId == null) "Kelompok barang ditambahkan" else "Kelompok barang diperbarui"
                         )
                     }
                     refreshAll()
                 }
                 is ApiResult.Error -> {
-                    _uiState.update { it.copy(isLoading = false, errorMessage = res.message) }
+                    _uiState.update { it.copy(isSaving = false, dialogError = res.message) }
                 }
             }
         }
@@ -118,7 +139,7 @@ class ProdukKategoriViewModel(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             when (val res = kategoriRepository.delete(id)) {
                 is ApiResult.Success -> {
-                    _uiState.update { it.copy(isLoading = false, successMessage = "Kategori berhasil dihapus") }
+                    _uiState.update { it.copy(isLoading = false, successMessage = "Kelompok barang berhasil dihapus") }
                     refreshAll()
                 }
                 is ApiResult.Error -> {
@@ -141,17 +162,17 @@ class ProdukKategoriViewModel(
         val harga = hargaText.toDoubleOrNull()
         val stok = stokText.toIntOrNull()
         val validationError = when {
-            idKategori == null -> "Pilih kategori produk terlebih dahulu"
-            kodeProduk.trim().isEmpty() -> "Kode produk wajib diisi"
-            namaProduk.trim().isEmpty() -> "Nama produk wajib diisi"
-            harga == null || harga < 0 -> "Harga harus berupa angka >= 0"
-            stok == null || stok < 0 -> "Stok harus berupa angka bulat >= 0"
-            satuan.trim().isEmpty() -> "Satuan produk wajib diisi (mis. pcs, cup, kg)"
+            idKategori == null -> "Pilih kelompok barang terlebih dahulu"
+            kodeProduk.trim().isEmpty() -> "Kode barang wajib diisi"
+            namaProduk.trim().isEmpty() -> "Nama barang wajib diisi"
+            harga == null || harga < 0 -> "Harga jual harus berupa angka >= 0"
+            stok == null || stok < 0 -> "Jumlah stok harus berupa angka bulat >= 0"
+            satuan.trim().isEmpty() -> "Satuan barang wajib diisi (mis. pcs, cup, kg)"
             else -> null
         }
 
         if (validationError != null) {
-            _uiState.update { it.copy(errorMessage = validationError) }
+            _uiState.update { it.copy(dialogError = validationError) }
             return
         }
 
@@ -166,7 +187,7 @@ class ProdukKategoriViewModel(
         )
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update { it.copy(isSaving = true, dialogError = null, errorMessage = null) }
             val res = if (editingId == null) {
                 produkRepository.create(request)
             } else {
@@ -176,33 +197,43 @@ class ProdukKategoriViewModel(
                 is ApiResult.Success -> {
                     _uiState.update {
                         it.copy(
-                            isLoading = false,
-                            successMessage = if (editingId == null) "Produk ditambahkan" else "Produk diperbarui"
+                            isSaving = false,
+                            dialogError = null,
+                            saveCompletedEvent = it.saveCompletedEvent + 1,
+                            successMessage = if (editingId == null) "Barang ditambahkan" else "Data barang diperbarui"
                         )
                     }
                     refreshAll()
                 }
                 is ApiResult.Error -> {
-                    _uiState.update { it.copy(isLoading = false, errorMessage = res.message) }
+                    _uiState.update { it.copy(isSaving = false, dialogError = res.message) }
                 }
             }
         }
     }
 
-    fun adjustStok(idProduk: Int, newStok: Int) {
-        if (newStok < 0) {
-            _uiState.update { it.copy(errorMessage = "Stok tidak boleh kurang dari 0") }
+    fun adjustStok(idProduk: Int, stokText: String) {
+        val newStok = stokText.toIntOrNull()
+        if (newStok == null || newStok < 0) {
+            _uiState.update { it.copy(dialogError = "Masukkan jumlah stok berupa angka >= 0") }
             return
         }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update { it.copy(isSaving = true, dialogError = null, errorMessage = null) }
             when (val res = produkRepository.updateStok(idProduk, stok = newStok)) {
                 is ApiResult.Success -> {
-                    _uiState.update { it.copy(isLoading = false, successMessage = "Stok diperbarui") }
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            dialogError = null,
+                            saveCompletedEvent = it.saveCompletedEvent + 1,
+                            successMessage = "Stok barang diperbarui"
+                        )
+                    }
                     loadProduk()
                 }
                 is ApiResult.Error -> {
-                    _uiState.update { it.copy(isLoading = false, errorMessage = res.message) }
+                    _uiState.update { it.copy(isSaving = false, dialogError = res.message) }
                 }
             }
         }
@@ -213,7 +244,7 @@ class ProdukKategoriViewModel(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             when (val res = produkRepository.delete(id)) {
                 is ApiResult.Success -> {
-                    _uiState.update { it.copy(isLoading = false, successMessage = "Produk berhasil dihapus") }
+                    _uiState.update { it.copy(isLoading = false, successMessage = "Barang berhasil dihapus") }
                     refreshAll()
                 }
                 is ApiResult.Error -> {

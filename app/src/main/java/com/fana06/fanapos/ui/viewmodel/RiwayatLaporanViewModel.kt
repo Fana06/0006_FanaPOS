@@ -9,6 +9,8 @@ import com.fana06.fanapos.data.repository.ApiResult
 import com.fana06.fanapos.data.repository.LaporanRepository
 import com.fana06.fanapos.data.repository.TransaksiRepository
 import com.fana06.fanapos.utils.Formatters
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,18 +49,27 @@ class RiwayatLaporanViewModel(
     private val _uiState = MutableStateFlow(RiwayatLaporanUiState())
     val uiState: StateFlow<RiwayatLaporanUiState> = _uiState.asStateFlow()
 
+    private var searchJob: Job? = null
+    private var historyJob: Job? = null
+
     fun clearMessages() {
         _uiState.update { it.copy(errorMessage = null, successMessage = null) }
     }
 
-    fun refreshAll() {
+    fun refreshAll(includeReport: Boolean = true) {
         loadHistory()
-        loadReport(_uiState.value.selectedPreset)
+        if (includeReport) {
+            loadReport(_uiState.value.selectedPreset)
+        }
     }
 
     fun onSearchChange(query: String) {
         _uiState.update { it.copy(searchQuery = query) }
-        loadHistory()
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            delay(300)
+            loadHistory()
+        }
     }
 
     fun onStatusFilterChange(status: String?) {
@@ -68,7 +79,8 @@ class RiwayatLaporanViewModel(
 
     fun loadHistory() {
         val state = _uiState.value
-        viewModelScope.launch {
+        historyJob?.cancel()
+        historyJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoadingHistory = true, errorMessage = null) }
             when (
                 val res = transaksiRepository.list(
