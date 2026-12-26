@@ -88,7 +88,8 @@ import java.io.File
 @Composable
 fun ProdukKategoriScreen(
     uiState: ProdukKategoriUiState,
-    viewModel: ProdukKategoriViewModel
+    viewModel: ProdukKategoriViewModel,
+    isOwner: Boolean = true
 ) {
     val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -104,6 +105,14 @@ fun ProdukKategoriScreen(
 
     LaunchedEffect(Unit) {
         viewModel.refreshAll()
+    }
+
+    LaunchedEffect(uiState.saveCompletedEvent) {
+        if (uiState.saveCompletedEvent > 0) {
+            showProdukDialog = false
+            showKategoriDialog = false
+            stokDialogProduk = null
+        }
     }
 
     LaunchedEffect(uiState.successMessage) {
@@ -135,32 +144,35 @@ fun ProdukKategoriScreen(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Button(
-                onClick = {
-                    if (selectedTab == 0) {
-                        if (uiState.kategoriList.isEmpty()) {
-                            showNeedCategoryAlert = true
+            if (isOwner) {
+                Button(
+                    onClick = {
+                        viewModel.clearDialogError()
+                        if (selectedTab == 0) {
+                            if (uiState.kategoriList.isEmpty()) {
+                                showNeedCategoryAlert = true
+                            } else {
+                                editingProduk = null
+                                showProdukDialog = true
+                            }
                         } else {
-                            editingProduk = null
-                            showProdukDialog = true
+                            editingKategori = null
+                            showKategoriDialog = true
                         }
-                    } else {
-                        editingKategori = null
-                        showKategoriDialog = true
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(22.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = if (selectedTab == 0) "Tambah Barang Baru" else "Tambah Kelompok Barang",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(22.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (selectedTab == 0) "Tambah Barang Baru" else "Tambah Kelompok Barang",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
 
             SearchBarField(
@@ -213,7 +225,11 @@ fun ProdukKategoriScreen(
             if (uiState.produkList.isEmpty() && !uiState.isLoading) {
                 EmptyStateBox(
                     title = "Belum ada barang",
-                    subtitle = "Ketuk tombol 'Tambah Barang Baru' di atas untuk memasukkan barang yang Anda jual"
+                    subtitle = if (isOwner) {
+                        "Ketuk tombol 'Tambah Barang Baru' di atas untuk memasukkan barang yang Anda jual"
+                    } else {
+                        "Belum ada daftar barang dari Pemilik UMKM"
+                    }
                 )
             } else {
                 LazyColumn(
@@ -223,8 +239,13 @@ fun ProdukKategoriScreen(
                     items(uiState.produkList, key = { it.idProduk }) { produk ->
                         ProdukItemCard(
                             produk = produk,
-                            onAdjustStock = { stokDialogProduk = produk },
+                            isOwner = isOwner,
+                            onAdjustStock = {
+                                viewModel.clearDialogError()
+                                stokDialogProduk = produk
+                            },
                             onEdit = {
+                                viewModel.clearDialogError()
                                 editingProduk = produk
                                 showProdukDialog = true
                             },
@@ -237,7 +258,11 @@ fun ProdukKategoriScreen(
             if (uiState.kategoriList.isEmpty() && !uiState.isLoading) {
                 EmptyStateBox(
                     title = "Belum ada kelompok barang",
-                    subtitle = "Ketuk tombol 'Tambah Kelompok Barang' di atas (contoh: Makanan, Minuman, Sembako)"
+                    subtitle = if (isOwner) {
+                        "Ketuk tombol 'Tambah Kelompok Barang' di atas (contoh: Makanan, Minuman, Sembako)"
+                    } else {
+                        "Belum ada kelompok barang"
+                    }
                 )
             } else {
                 LazyColumn(
@@ -284,27 +309,30 @@ fun ProdukKategoriScreen(
                                         )
                                     }
                                 }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    ActionChipButton(
-                                        text = "Ubah",
-                                        icon = Icons.Default.Edit,
-                                        onClick = {
-                                            editingKategori = kategori
-                                            showKategoriDialog = true
-                                        },
-                                        tint = TealSecondary,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    ActionChipButton(
-                                        text = "Hapus",
-                                        icon = Icons.Default.Delete,
-                                        onClick = { deleteKategoriTarget = kategori },
-                                        tint = RoseError,
-                                        modifier = Modifier.weight(1f)
-                                    )
+                                if (isOwner) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        ActionChipButton(
+                                            text = "Ubah",
+                                            icon = Icons.Default.Edit,
+                                            onClick = {
+                                                viewModel.clearDialogError()
+                                                editingKategori = kategori
+                                                showKategoriDialog = true
+                                            },
+                                            tint = TealSecondary,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        ActionChipButton(
+                                            text = "Hapus",
+                                            icon = Icons.Default.Delete,
+                                            onClick = { deleteKategoriTarget = kategori },
+                                            tint = RoseError,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -329,6 +357,7 @@ fun ProdukKategoriScreen(
                     showNeedCategoryAlert = false
                     selectedTab = 1
                     editingKategori = null
+                    viewModel.clearDialogError()
                     showKategoriDialog = true
                 }) {
                     Text("Buat Kelompok Sekarang")
@@ -345,11 +374,16 @@ fun ProdukKategoriScreen(
     if (showKategoriDialog) {
         KategoriFormDialog(
             initial = editingKategori,
+            isSaving = uiState.isSaving,
+            errorMessage = uiState.dialogError,
+            onClearError = viewModel::clearDialogError,
             onSave = { nama, deskripsi ->
                 viewModel.saveKategori(editingKategori?.idKategori, nama, deskripsi)
-                showKategoriDialog = false
             },
-            onDismiss = { showKategoriDialog = false }
+            onDismiss = {
+                viewModel.clearDialogError()
+                showKategoriDialog = false
+            }
         )
     }
 
@@ -357,6 +391,9 @@ fun ProdukKategoriScreen(
         ProdukFormDialog(
             initial = editingProduk,
             kategoriList = uiState.kategoriList,
+            isSaving = uiState.isSaving,
+            errorMessage = uiState.dialogError,
+            onClearError = viewModel::clearDialogError,
             onSave = { idKat, kode, nama, harga, stok, satuan, gambarPath ->
                 viewModel.saveProduk(
                     editingId = editingProduk?.idProduk,
@@ -368,20 +405,27 @@ fun ProdukKategoriScreen(
                     satuan = satuan,
                     gambarPath = gambarPath
                 )
-                showProdukDialog = false
             },
-            onDismiss = { showProdukDialog = false }
+            onDismiss = {
+                viewModel.clearDialogError()
+                showProdukDialog = false
+            }
         )
     }
 
     stokDialogProduk?.let { produk ->
         StokAdjustDialog(
             produk = produk,
-            onSave = { newStok ->
-                viewModel.adjustStok(produk.idProduk, newStok)
-                stokDialogProduk = null
+            isSaving = uiState.isSaving,
+            errorMessage = uiState.dialogError,
+            onClearError = viewModel::clearDialogError,
+            onSave = { stokText ->
+                viewModel.adjustStok(produk.idProduk, stokText)
             },
-            onDismiss = { stokDialogProduk = null }
+            onDismiss = {
+                viewModel.clearDialogError()
+                stokDialogProduk = null
+            }
         )
     }
 
@@ -413,6 +457,7 @@ fun ProdukKategoriScreen(
 @Composable
 private fun ProdukItemCard(
     produk: ProdukDto,
+    isOwner: Boolean,
     onAdjustStock: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
@@ -500,31 +545,33 @@ private fun ProdukItemCard(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ActionChipButton(
-                    text = "Atur Stok",
-                    icon = Icons.Default.Inventory,
-                    onClick = onAdjustStock,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f)
-                )
-                ActionChipButton(
-                    text = "Ubah",
-                    icon = Icons.Default.Edit,
-                    onClick = onEdit,
-                    tint = TealSecondary,
-                    modifier = Modifier.weight(1f)
-                )
-                ActionChipButton(
-                    text = "Hapus",
-                    icon = Icons.Default.Delete,
-                    onClick = onDelete,
-                    tint = RoseError,
-                    modifier = Modifier.weight(1f)
-                )
+            if (isOwner) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ActionChipButton(
+                        text = "Atur Stok",
+                        icon = Icons.Default.Inventory,
+                        onClick = onAdjustStock,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ActionChipButton(
+                        text = "Ubah",
+                        icon = Icons.Default.Edit,
+                        onClick = onEdit,
+                        tint = TealSecondary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ActionChipButton(
+                        text = "Hapus",
+                        icon = Icons.Default.Delete,
+                        onClick = onDelete,
+                        tint = RoseError,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
@@ -533,6 +580,9 @@ private fun ProdukItemCard(
 @Composable
 private fun KategoriFormDialog(
     initial: KategoriDto?,
+    isSaving: Boolean,
+    errorMessage: String?,
+    onClearError: () -> Unit,
     onSave: (String, String?) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -540,7 +590,7 @@ private fun KategoriFormDialog(
     var deskripsi by remember { mutableStateOf(initial?.deskripsi ?: "") }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isSaving) onDismiss() },
         title = {
             Text(
                 if (initial == null) "Tambah Kelompok Barang" else "Ubah Kelompok Barang",
@@ -550,6 +600,9 @@ private fun KategoriFormDialog(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (!errorMessage.isNullOrBlank()) {
+                    ErrorBanner(message = errorMessage, onDismiss = onClearError)
+                }
                 OutlinedTextField(
                     value = nama,
                     onValueChange = { nama = it },
@@ -568,12 +621,20 @@ private fun KategoriFormDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(nama, deskripsi) }, modifier = Modifier.height(46.dp)) {
-                Text("Simpan")
+            Button(
+                onClick = { onSave(nama, deskripsi) },
+                enabled = !isSaving,
+                modifier = Modifier.height(46.dp)
+            ) {
+                Text(if (isSaving) "Menyimpan..." else "Simpan")
             }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.height(46.dp)) {
+            OutlinedButton(
+                onClick = onDismiss,
+                enabled = !isSaving,
+                modifier = Modifier.height(46.dp)
+            ) {
                 Text("Batal")
             }
         }
@@ -585,6 +646,9 @@ private fun KategoriFormDialog(
 private fun ProdukFormDialog(
     initial: ProdukDto?,
     kategoriList: List<KategoriDto>,
+    isSaving: Boolean,
+    errorMessage: String?,
+    onClearError: () -> Unit,
     onSave: (Int?, String, String, String, String, String, String?) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -595,7 +659,13 @@ private fun ProdukFormDialog(
     }
     var kode by remember { mutableStateOf(initial?.kodeProduk ?: "") }
     var nama by remember { mutableStateOf(initial?.namaProduk ?: "") }
-    var harga by remember { mutableStateOf(initial?.harga?.toLong()?.toString() ?: "") }
+    var harga by remember {
+        mutableStateOf(
+            initial?.harga?.let {
+                if (it % 1.0 == 0.0) it.toLong().toString() else it.toString()
+            } ?: ""
+        )
+    }
     var stok by remember { mutableStateOf(initial?.stok?.toString() ?: "0") }
     var satuan by remember { mutableStateOf(initial?.satuan ?: "pcs") }
     var gambarPath by remember { mutableStateOf(initial?.gambarPath ?: "") }
@@ -617,7 +687,7 @@ private fun ProdukFormDialog(
         ?: "Pilih Kelompok"
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isSaving) onDismiss() },
         title = {
             Text(
                 if (initial == null) "Tambah Barang Baru" else "Ubah Data Barang",
@@ -630,6 +700,10 @@ private fun ProdukFormDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                if (!errorMessage.isNullOrBlank()) {
+                    ErrorBanner(message = errorMessage, onDismiss = onClearError)
+                }
+
                 ExposedDropdownMenuBox(
                     expanded = expandedKategori,
                     onExpandedChange = { expandedKategori = !expandedKategori }
@@ -721,13 +795,18 @@ private fun ProdukFormDialog(
         confirmButton = {
             Button(
                 onClick = { onSave(selectedKategoriId, kode, nama, harga, stok, satuan, gambarPath) },
+                enabled = !isSaving,
                 modifier = Modifier.height(46.dp)
             ) {
-                Text("Simpan Barang")
+                Text(if (isSaving) "Menyimpan..." else "Simpan Barang")
             }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.height(46.dp)) {
+            OutlinedButton(
+                onClick = onDismiss,
+                enabled = !isSaving,
+                modifier = Modifier.height(46.dp)
+            ) {
                 Text("Batal")
             }
         }
@@ -737,17 +816,23 @@ private fun ProdukFormDialog(
 @Composable
 private fun StokAdjustDialog(
     produk: ProdukDto,
-    onSave: (Int) -> Unit,
+    isSaving: Boolean,
+    errorMessage: String?,
+    onClearError: () -> Unit,
+    onSave: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     var stokText by remember { mutableStateOf(produk.stok.toString()) }
     val currentVal = stokText.toIntOrNull() ?: 0
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isSaving) onDismiss() },
         title = { Text("Atur Stok: ${produk.namaProduk}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (!errorMessage.isNullOrBlank()) {
+                    ErrorBanner(message = errorMessage, onDismiss = onClearError)
+                }
                 Text("Stok sekarang: ${produk.stok} ${produk.satuan}", style = MaterialTheme.typography.bodyLarge)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -777,12 +862,20 @@ private fun StokAdjustDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(stokText.toIntOrNull() ?: 0) }, modifier = Modifier.height(46.dp)) {
-                Text("Simpan Stok")
+            Button(
+                onClick = { onSave(stokText) },
+                enabled = !isSaving,
+                modifier = Modifier.height(46.dp)
+            ) {
+                Text(if (isSaving) "Menyimpan..." else "Simpan Stok")
             }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.height(46.dp)) {
+            OutlinedButton(
+                onClick = onDismiss,
+                enabled = !isSaving,
+                modifier = Modifier.height(46.dp)
+            ) {
                 Text("Batal")
             }
         }

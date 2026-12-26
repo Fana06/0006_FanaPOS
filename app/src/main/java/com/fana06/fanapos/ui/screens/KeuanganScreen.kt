@@ -73,6 +73,12 @@ fun KeuanganScreen(
         viewModel.loadKeuangan()
     }
 
+    LaunchedEffect(uiState.saveCompletedEvent) {
+        if (uiState.saveCompletedEvent > 0) {
+            showFormDialog = false
+        }
+    }
+
     LaunchedEffect(uiState.successMessage) {
         uiState.successMessage?.let {
             Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
@@ -97,6 +103,7 @@ fun KeuanganScreen(
 
             Button(
                 onClick = {
+                    viewModel.clearDialogError()
                     editingCatatan = null
                     showFormDialog = true
                 },
@@ -235,6 +242,7 @@ fun KeuanganScreen(
                                     text = "Ubah",
                                     icon = Icons.Default.Edit,
                                     onClick = {
+                                        viewModel.clearDialogError()
                                         editingCatatan = item
                                         showFormDialog = true
                                     },
@@ -259,11 +267,16 @@ fun KeuanganScreen(
     if (showFormDialog) {
         KeuanganFormDialog(
             initial = editingCatatan,
+            isSaving = uiState.isSaving,
+            errorMessage = uiState.dialogError,
+            onClearError = viewModel::clearDialogError,
             onSave = { jenis, jumlah, ket, tgl ->
                 viewModel.saveCatatan(editingCatatan?.idCatatan, jenis, jumlah, ket, tgl)
-                showFormDialog = false
             },
-            onDismiss = { showFormDialog = false }
+            onDismiss = {
+                viewModel.clearDialogError()
+                showFormDialog = false
+            }
         )
     }
 
@@ -283,16 +296,25 @@ fun KeuanganScreen(
 @Composable
 private fun KeuanganFormDialog(
     initial: CatatanKeuanganDto?,
+    isSaving: Boolean,
+    errorMessage: String?,
+    onClearError: () -> Unit,
     onSave: (String, String, String, String) -> Unit,
     onDismiss: () -> Unit
 ) {
     var jenis by remember { mutableStateOf(initial?.jenis ?: "pengeluaran") }
-    var jumlah by remember { mutableStateOf(initial?.jumlah?.toLong()?.toString() ?: "") }
+    var jumlah by remember {
+        mutableStateOf(
+            initial?.jumlah?.let {
+                if (it % 1.0 == 0.0) it.toLong().toString() else it.toString()
+            } ?: ""
+        )
+    }
     var keterangan by remember { mutableStateOf(initial?.keterangan ?: "") }
     var tanggal by remember { mutableStateOf(initial?.tanggal ?: Formatters.todayIsoDate()) }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isSaving) onDismiss() },
         title = {
             Text(
                 if (initial == null) "Catat Uang Baru" else "Ubah Catatan Uang",
@@ -302,6 +324,9 @@ private fun KeuanganFormDialog(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (!errorMessage.isNullOrBlank()) {
+                    ErrorBanner(message = errorMessage, onDismiss = onClearError)
+                }
                 Text("Pilih Jenis Catatan:", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
@@ -334,19 +359,27 @@ private fun KeuanganFormDialog(
                 OutlinedTextField(
                     value = tanggal,
                     onValueChange = { tanggal = it },
-                    label = { Text("Tanggal (Tahun-Bulan-Hari)") },
+                    label = { Text("Tanggal (YYYY-MM-DD)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(jenis, jumlah, keterangan, tanggal) }, modifier = Modifier.height(46.dp)) {
-                Text("Simpan Catatan")
+            Button(
+                onClick = { onSave(jenis, jumlah, keterangan, tanggal) },
+                enabled = !isSaving,
+                modifier = Modifier.height(46.dp)
+            ) {
+                Text(if (isSaving) "Menyimpan..." else "Simpan Catatan")
             }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.height(46.dp)) {
+            OutlinedButton(
+                onClick = onDismiss,
+                enabled = !isSaving,
+                modifier = Modifier.height(46.dp)
+            ) {
                 Text("Batal")
             }
         }
