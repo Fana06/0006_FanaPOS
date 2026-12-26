@@ -461,7 +461,15 @@ fun KasirScreen(
             },
             onSharePdf = {
                 LocalFileStorage.generateReceiptPdf(context, trx)
-                    .onSuccess { file -> LocalFileStorage.sharePdf(context, file) }
+                    .onSuccess { file ->
+                        LocalFileStorage.sharePdf(context, file).onFailure {
+                            Toast.makeText(
+                                context,
+                                it.localizedMessage ?: "Tidak ada aplikasi untuk membagikan PDF",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
                     .onFailure {
                         Toast.makeText(context, it.localizedMessage ?: "Gagal membagikan PDF", Toast.LENGTH_SHORT).show()
                     }

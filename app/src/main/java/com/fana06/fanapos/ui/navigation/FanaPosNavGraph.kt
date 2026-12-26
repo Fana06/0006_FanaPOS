@@ -83,7 +83,7 @@ fun FanaPosRoot(container: AppContainer) {
             rootNavController.navigate(Routes.MAIN) {
                 popUpTo(Routes.LOGIN) { inclusive = true }
             }
-        } else if (!authState.isLoggedIn && currentRoute == Routes.MAIN) {
+        } else if (!authState.isLoggedIn && currentRoute != Routes.LOGIN && currentRoute != Routes.REGISTER) {
             rootNavController.navigate(Routes.LOGIN) {
                 popUpTo(Routes.MAIN) { inclusive = true }
             }
@@ -154,6 +154,8 @@ private fun MainTabHost(
 
     val navBackStackEntry by tabNavController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+    val isOwner = (authState.currentUser?.role ?: "Pemilik UMKM") == "Pemilik UMKM"
+    val visibleTabs = if (isOwner) bottomTabs else bottomTabs.filter { it.route != Routes.TAB_KEUANGAN }
 
     fun navigateToTab(route: String) {
         tabNavController.navigate(route) {
@@ -168,7 +170,7 @@ private fun MainTabHost(
     Scaffold(
         bottomBar = {
             NavigationBar {
-                bottomTabs.forEach { tab ->
+                visibleTabs.forEach { tab ->
                     NavigationBarItem(
                         selected = currentRoute == tab.route,
                         onClick = { navigateToTab(tab.route) },
@@ -202,7 +204,11 @@ private fun MainTabHost(
 
                 composable(Routes.TAB_PRODUK) {
                     val state by produkKategoriViewModel.uiState.collectAsState()
-                    ProdukKategoriScreen(uiState = state, viewModel = produkKategoriViewModel)
+                    ProdukKategoriScreen(
+                        uiState = state,
+                        viewModel = produkKategoriViewModel,
+                        isOwner = isOwner
+                    )
                 }
 
                 composable(Routes.TAB_KEUANGAN) {
@@ -212,7 +218,11 @@ private fun MainTabHost(
 
                 composable(Routes.TAB_RIWAYAT) {
                     val state by riwayatLaporanViewModel.uiState.collectAsState()
-                    RiwayatLaporanScreen(uiState = state, viewModel = riwayatLaporanViewModel)
+                    RiwayatLaporanScreen(
+                        uiState = state,
+                        viewModel = riwayatLaporanViewModel,
+                        isOwner = isOwner
+                    )
                 }
             }
         }

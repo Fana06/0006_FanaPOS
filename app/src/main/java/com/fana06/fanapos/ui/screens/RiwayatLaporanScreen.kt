@@ -78,15 +78,17 @@ import com.fana06.fanapos.utils.Formatters
 @Composable
 fun RiwayatLaporanScreen(
     uiState: RiwayatLaporanUiState,
-    viewModel: RiwayatLaporanViewModel
+    viewModel: RiwayatLaporanViewModel,
+    isOwner: Boolean = true
 ) {
     val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) }
     var confirmCancelId by remember { mutableStateOf<Int?>(null) }
     var confirmDeleteId by remember { mutableStateOf<Int?>(null) }
 
-    LaunchedEffect(Unit) {
-        viewModel.refreshAll()
+    LaunchedEffect(isOwner) {
+        if (!isOwner && selectedTab != 0) selectedTab = 0
+        viewModel.refreshAll(includeReport = isOwner)
     }
 
     LaunchedEffect(uiState.successMessage) {
@@ -97,16 +99,25 @@ fun RiwayatLaporanScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        PrimaryTabRow(selectedTabIndex = selectedTab) {
-            Tab(
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                text = { Text("Daftar Nota", style = MaterialTheme.typography.titleSmall) }
-            )
-            Tab(
-                selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                text = { Text("Laporan Usaha", style = MaterialTheme.typography.titleSmall) }
+        if (isOwner) {
+            PrimaryTabRow(selectedTabIndex = selectedTab) {
+                Tab(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    text = { Text("Daftar Nota", style = MaterialTheme.typography.titleSmall) }
+                )
+                Tab(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    text = { Text("Laporan Usaha", style = MaterialTheme.typography.titleSmall) }
+                )
+            }
+        } else {
+            Text(
+                text = "Daftar Nota Penjualan",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
             )
         }
 
@@ -378,6 +389,7 @@ fun RiwayatLaporanScreen(
     uiState.selectedDetail?.let { detail ->
         TransaksiDetailDialog(
             detail = detail,
+            isOwner = isOwner,
             onOpenPdf = {
                 LocalFileStorage.generateReceiptPdf(context, detail)
                     .onSuccess { file ->
@@ -395,7 +407,15 @@ fun RiwayatLaporanScreen(
             },
             onSharePdf = {
                 LocalFileStorage.generateReceiptPdf(context, detail)
-                    .onSuccess { file -> LocalFileStorage.sharePdf(context, file) }
+                    .onSuccess { file ->
+                        LocalFileStorage.sharePdf(context, file).onFailure {
+                            Toast.makeText(
+                                context,
+                                it.localizedMessage ?: "Tidak ada aplikasi untuk membagikan PDF",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
                     .onFailure {
                         Toast.makeText(context, it.localizedMessage ?: "Gagal membagikan PDF", Toast.LENGTH_SHORT).show()
                     }
@@ -435,6 +455,7 @@ fun RiwayatLaporanScreen(
 @Composable
 private fun TransaksiDetailDialog(
     detail: TransaksiDetailDto,
+    isOwner: Boolean,
     onOpenPdf: () -> Unit,
     onSharePdf: () -> Unit,
     onCancel: () -> Unit,
@@ -511,7 +532,7 @@ private fun TransaksiDetailDialog(
                     Text("Kirim / Bagikan Nota")
                 }
 
-                if (detail.status == "selesai") {
+                if (isOwner && detail.status == "selesai") {
                     OutlinedButton(
                         onClick = onCancel,
                         modifier = Modifier
@@ -524,16 +545,18 @@ private fun TransaksiDetailDialog(
                         Text("Batalkan Penjualan")
                     }
                 }
-                OutlinedButton(
-                    onClick = onDelete,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(46.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = RoseError)
-                ) {
-                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Hapus Nota")
+                if (isOwner) {
+                    OutlinedButton(
+                        onClick = onDelete,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = RoseError)
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Hapus Nota")
+                    }
                 }
             }
         },

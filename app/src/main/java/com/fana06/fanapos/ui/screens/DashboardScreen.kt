@@ -20,10 +20,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Assessment
-import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.PictureAsPdf
@@ -79,12 +79,15 @@ fun DashboardScreen(
     onLogout: () -> Unit
 ) {
     val context = LocalContext.current
+    val isOwner = (user?.role ?: "Pemilik UMKM") == "Pemilik UMKM"
     var showLogoutConfirm by remember { mutableStateOf(false) }
     var showGuideDialog by remember { mutableStateOf(false) }
     var savedReceipts by remember { mutableStateOf(LocalFileStorage.listSavedReceipts(context)) }
 
-    LaunchedEffect(Unit) {
-        onRefresh()
+    LaunchedEffect(isOwner) {
+        if (isOwner) {
+            onRefresh()
+        }
         savedReceipts = LocalFileStorage.listSavedReceipts(context)
     }
 
@@ -117,18 +120,20 @@ fun DashboardScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        ActionChipButton(
-                            text = "Perbarui",
-                            icon = Icons.Default.Refresh,
-                            onClick = {
-                                onRefresh()
-                                savedReceipts = LocalFileStorage.listSavedReceipts(context)
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
+                        if (isOwner) {
+                            ActionChipButton(
+                                text = "Perbarui",
+                                icon = Icons.Default.Refresh,
+                                onClick = {
+                                    onRefresh()
+                                    savedReceipts = LocalFileStorage.listSavedReceipts(context)
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                         ActionChipButton(
                             text = "Cara Pakai",
-                            icon = Icons.Default.HelpOutline,
+                            icon = Icons.AutoMirrored.Filled.HelpOutline,
                             onClick = { showGuideDialog = true },
                             tint = TealSecondary,
                             modifier = Modifier.weight(1f)
@@ -186,18 +191,20 @@ fun DashboardScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    if (isOwner) {
+                        BigMenuTile(
+                            title = "Catat Uang",
+                            subtitle = "Uang masuk & uang keluar",
+                            icon = Icons.Default.AccountBalanceWallet,
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            accentColor = SuccessGreen,
+                            onClick = { onNavigateTab("keuangan") },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                     BigMenuTile(
-                        title = "Catat Uang",
-                        subtitle = "Uang masuk & uang keluar",
-                        icon = Icons.Default.AccountBalanceWallet,
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        accentColor = SuccessGreen,
-                        onClick = { onNavigateTab("keuangan") },
-                        modifier = Modifier.weight(1f)
-                    )
-                    BigMenuTile(
-                        title = "Nota & Laporan",
-                        subtitle = "Cetak nota & hasil jualan",
+                        title = if (isOwner) "Nota & Laporan" else "Daftar Nota",
+                        subtitle = if (isOwner) "Cetak nota & hasil jualan" else "Lihat & cetak nota PDF",
                         icon = Icons.Default.Assessment,
                         containerColor = MaterialTheme.colorScheme.surface,
                         accentColor = AmberAccent,
