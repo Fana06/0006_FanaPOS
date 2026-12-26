@@ -52,7 +52,7 @@ object LocalFileStorage {
 
         val pageWidth = 360
         val lineHeight = 16
-        val estimatedHeight = (260 + (trx.items.size * 34)).coerceAtLeast(420)
+        val estimatedHeight = (320 + (trx.items.size * 36)).coerceAtLeast(440)
 
         val document = PdfDocument()
         val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, estimatedHeight, 1).create()
@@ -89,7 +89,13 @@ object LocalFileStorage {
         val margin = 20f
         val rightX = pageWidth - margin
 
-        canvas.drawText(trx.namaUsaha.ifBlank { "FanaPOS UMKM" }, pageWidth / 2f, y, titlePaint)
+        val storeTitle = trx.namaUsaha.ifBlank { "FanaPOS UMKM" }.let {
+            if (it.length > 28) it.take(25) + "..." else it
+        }
+        val cashierName = trx.namaLengkap.ifBlank { "Pemilik UMKM" }.let {
+            if (it.length > 28) it.take(25) + "..." else it
+        }
+        canvas.drawText(storeTitle, pageWidth / 2f, y, titlePaint)
         y += 15f
         canvas.drawText("Nota Transaksi Penjualan", pageWidth / 2f, y, subtitlePaint)
         y += 14f
@@ -100,7 +106,7 @@ object LocalFileStorage {
         y += lineHeight
         canvas.drawText("Tanggal : ${Formatters.formatDateTime(trx.tanggal)}", margin, y, labelPaint)
         y += lineHeight
-        canvas.drawText("Kasir   : ${trx.namaLengkap.ifBlank { "Pemilik UMKM" }}", margin, y, labelPaint)
+        canvas.drawText("Kasir   : $cashierName", margin, y, labelPaint)
         y += lineHeight
         canvas.drawText("Metode  : ${trx.metodeBayar} (${trx.status.uppercase()})", margin, y, labelPaint)
         y += 10f

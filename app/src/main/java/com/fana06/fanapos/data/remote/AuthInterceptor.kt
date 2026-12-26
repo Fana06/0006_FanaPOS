@@ -1,5 +1,6 @@
 package com.fana06.fanapos.data.remote
 
+import com.fana06.fanapos.BuildConfig
 import com.fana06.fanapos.data.local.SessionManager
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
@@ -12,17 +13,18 @@ class AuthInterceptor(
     private val sessionManager: SessionManager
 ) : Interceptor {
 
+    private val initialBasePath = BuildConfig.BASE_URL.toHttpUrlOrNull()?.encodedPath ?: "/api/"
+
     override fun intercept(chain: Interceptor.Chain): Response {
         val original = chain.request()
         val configuredBase = sessionManager.getBaseUrl().toHttpUrlOrNull()
 
         val updatedUrl = if (configuredBase != null) {
             val encodedPath = original.url.encodedPath
-            val apiSegmentIndex = encodedPath.indexOf("/api/")
-            val relativePath = if (apiSegmentIndex >= 0) {
-                encodedPath.substring(apiSegmentIndex + 5)
-            } else {
-                encodedPath.trimStart('/')
+            val relativePath = when {
+                encodedPath.startsWith(initialBasePath) -> encodedPath.removePrefix(initialBasePath)
+                encodedPath.contains("/api/") -> encodedPath.substringAfter("/api/")
+                else -> encodedPath.trimStart('/')
             }
             configuredBase.newBuilder()
                 .addPathSegments(relativePath)
