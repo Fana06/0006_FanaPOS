@@ -1,4 +1,4 @@
-package com.fana06.fanapos.ui.screens
+package com.fana06.fanapos.view
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,6 +23,8 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,33 +35,37 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import com.fana06.fanapos.ui.components.ErrorBanner
-import com.fana06.fanapos.ui.viewmodel.AuthUiState
+import com.fana06.fanapos.R
+import com.fana06.fanapos.view.route.DestinasiRegister
+import com.fana06.fanapos.viewmodel.AuthViewModel
+import com.fana06.fanapos.viewmodel.StatusSesiAuth
+import kotlinx.coroutines.launch
 
 @Composable
-fun LoginScreen(
-    uiState: AuthUiState,
-    onLogin: (String, String) -> Unit,
-    onUpdateServerUrl: (String) -> Unit,
-    onNavigateToRegister: () -> Unit,
-    onClearMessages: () -> Unit
+fun HalamanLogin(
+    viewModel: AuthViewModel,
+    statusSesi: StatusSesiAuth,
+    onLoginSuccess: () -> Unit,
+    onNavigateToRegister: () -> Unit
 ) {
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    val coroutineScope = rememberCoroutineScope()
     var passwordVisible by remember { mutableStateOf(false) }
     var showServerDialog by remember { mutableStateOf(false) }
+    val detail = viewModel.uiStateLogin.detailLogin
 
     Scaffold { padding ->
         Column(
@@ -67,7 +73,7 @@ fun LoginScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp),
+                .padding(dimensionResource(R.dimen.padding_large)),
             verticalArrangement = Arrangement.Center
         ) {
             Text(
@@ -85,19 +91,19 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            if (!uiState.errorMessage.isNullOrBlank()) {
-                ErrorBanner(message = uiState.errorMessage, onDismiss = onClearMessages)
+            viewModel.pesanError?.let {
+                ErrorBanner(message = it, onDismiss = viewModel::clearPesan)
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            if (!uiState.successMessage.isNullOrBlank()) {
+            viewModel.pesanSukses?.let {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     color = MaterialTheme.colorScheme.primaryContainer,
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(
-                        text = uiState.successMessage,
+                        text = it,
                         modifier = Modifier.padding(14.dp),
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         style = MaterialTheme.typography.bodyMedium,
@@ -108,8 +114,8 @@ fun LoginScreen(
             }
 
             OutlinedTextField(
-                value = email,
-                onValueChange = { email = it },
+                value = detail.email,
+                onValueChange = { viewModel.updateLoginState(detail.copy(email = it)) },
                 label = { Text("Alamat Email") },
                 placeholder = { Text("Contoh: warungbudi@gmail.com") },
                 leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
@@ -122,8 +128,8 @@ fun LoginScreen(
             Spacer(modifier = Modifier.height(14.dp))
 
             OutlinedTextField(
-                value = password,
-                onValueChange = { password = it },
+                value = detail.password,
+                onValueChange = { viewModel.updateLoginState(detail.copy(password = it)) },
                 label = { Text("Kata Sandi") },
                 placeholder = { Text("Masukkan kata sandi Anda") },
                 leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
@@ -131,7 +137,7 @@ fun LoginScreen(
                     IconButton(onClick = { passwordVisible = !passwordVisible }) {
                         Icon(
                             if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                            contentDescription = if (passwordVisible) "Sembunyikan Sandi" else "Lihat Sandi"
+                            contentDescription = "Lihat Sandi"
                         )
                     }
                 },
@@ -144,14 +150,20 @@ fun LoginScreen(
             Spacer(modifier = Modifier.height(22.dp))
 
             Button(
-                onClick = { onLogin(email, password) },
-                enabled = !uiState.isLoading,
+                onClick = {
+                    coroutineScope.launch {
+                        if (viewModel.login()) {
+                            onLoginSuccess()
+                        }
+                    }
+                },
+                enabled = !viewModel.isLoading,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {
-                if (uiState.isLoading) {
+                if (viewModel.isLoading) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(22.dp),
                         color = MaterialTheme.colorScheme.onPrimary,
@@ -166,7 +178,7 @@ fun LoginScreen(
 
             OutlinedButton(
                 onClick = {
-                    onClearMessages()
+                    viewModel.clearPesan()
                     onNavigateToRegister()
                 },
                 modifier = Modifier
@@ -193,7 +205,7 @@ fun LoginScreen(
     }
 
     if (showServerDialog) {
-        var urlInput by remember(uiState.serverUrl) { mutableStateOf(uiState.serverUrl) }
+        var urlInput by remember(statusSesi.serverUrl) { mutableStateOf(statusSesi.serverUrl) }
         AlertDialog(
             onDismissRequest = { showServerDialog = false },
             title = { Text("Pengaturan Alamat Server", style = MaterialTheme.typography.titleMedium) },
@@ -223,100 +235,114 @@ fun LoginScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        onUpdateServerUrl(urlInput)
+                        viewModel.updateServerUrl(urlInput)
                         showServerDialog = false
                     },
                     modifier = Modifier.height(46.dp)
                 ) {
-                    Text("Simpan")
+                    Text(stringResource(R.string.btn_simpan))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showServerDialog = false }) {
-                    Text("Batal")
+                    Text(stringResource(R.string.btn_batal))
                 }
             }
         )
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RegisterScreen(
-    uiState: AuthUiState,
-    onRegister: (String, String, String, String, String) -> Unit,
-    onBackToLogin: () -> Unit,
-    onClearMessages: () -> Unit
+fun HalamanRegister(
+    viewModel: AuthViewModel,
+    onNavigateBack: () -> Unit
 ) {
-    var namaLengkap by remember { mutableStateOf("") }
-    var namaUsaha by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var confirmPassword by remember { mutableStateOf("") }
+    val coroutineScope = rememberCoroutineScope()
     var passwordVisible by remember { mutableStateOf(false) }
+    val detail = viewModel.uiStateRegister.detailRegister
 
-    LaunchedEffect(uiState.registerSuccess) {
-        if (uiState.registerSuccess) {
-            onBackToLogin()
+    Scaffold(
+        topBar = {
+            FanaPosTopAppBar(
+                title = stringResource(DestinasiRegister.titleRes),
+                canNavigateBack = true,
+                navigateUp = {
+                    viewModel.clearPesan()
+                    onNavigateBack()
+                }
+            )
         }
-    }
-
-    Scaffold { padding ->
+    ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.Center
+                .padding(dimensionResource(R.dimen.padding_large)),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Buat Akun Toko Baru",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Isi data singkat berikut untuk mulai mencatat jualan Anda",
+                text = "Isi data singkat berikut untuk mulai mencatat usaha Anda",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(modifier = Modifier.height(20.dp))
+            viewModel.pesanError?.let {
+                ErrorBanner(message = it, onDismiss = viewModel::clearPesan)
+            }
 
-            if (!uiState.errorMessage.isNullOrBlank()) {
-                ErrorBanner(message = uiState.errorMessage, onDismiss = onClearMessages)
-                Spacer(modifier = Modifier.height(12.dp))
+            Text("Daftar Sebagai:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Pemilik UMKM", "Kasir").forEach { roleOption ->
+                    FilterChip(
+                        selected = detail.role == roleOption,
+                        onClick = { viewModel.updateRegisterState(detail.copy(role = roleOption)) },
+                        label = { Text(roleOption) }
+                    )
+                }
             }
 
             OutlinedTextField(
-                value = namaLengkap,
-                onValueChange = { namaLengkap = it },
-                label = { Text("Nama Pemilik") },
+                value = detail.namaLengkap,
+                onValueChange = { viewModel.updateRegisterState(detail.copy(namaLengkap = it)) },
+                label = { Text("Nama Lengkap *") },
                 placeholder = { Text("Contoh: Pak Budi") },
                 leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(modifier = Modifier.height(12.dp))
 
             OutlinedTextField(
-                value = namaUsaha,
-                onValueChange = { namaUsaha = it },
-                label = { Text("Nama Toko / Warung") },
+                value = detail.namaUsaha,
+                onValueChange = { viewModel.updateRegisterState(detail.copy(namaUsaha = it)) },
+                label = { Text("Nama Toko / Warung *") },
                 placeholder = { Text("Contoh: Warung Berkah") },
                 leadingIcon = { Icon(Icons.Default.Store, contentDescription = null) },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(modifier = Modifier.height(12.dp))
+
+            if (detail.role == "Kasir") {
+                OutlinedTextField(
+                    value = detail.ownerEmail,
+                    onValueChange = { viewModel.updateRegisterState(detail.copy(ownerEmail = it)) },
+                    label = { Text("Email Pemilik UMKM *") },
+                    placeholder = { Text("Email akun pemilik toko") },
+                    leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
             OutlinedTextField(
-                value = email,
-                onValueChange = { email = it },
-                label = { Text("Alamat Email") },
+                value = detail.email,
+                onValueChange = { viewModel.updateRegisterState(detail.copy(email = it)) },
+                label = { Text("Alamat Email *") },
                 placeholder = { Text("Contoh: budi@gmail.com") },
                 leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
@@ -324,12 +350,11 @@ fun RegisterScreen(
                 textStyle = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(modifier = Modifier.height(12.dp))
 
             OutlinedTextField(
-                value = password,
-                onValueChange = { password = it },
-                label = { Text("Buat Kata Sandi (minimal 6 huruf/angka)") },
+                value = detail.password,
+                onValueChange = { viewModel.updateRegisterState(detail.copy(password = it)) },
+                label = { Text("Kata Sandi (min. 6 karakter) *") },
                 leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                 trailingIcon = {
                     IconButton(onClick = { passwordVisible = !passwordVisible }) {
@@ -344,12 +369,11 @@ fun RegisterScreen(
                 textStyle = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(modifier = Modifier.height(12.dp))
 
             OutlinedTextField(
-                value = confirmPassword,
-                onValueChange = { confirmPassword = it },
-                label = { Text("Ulangi Kata Sandi") },
+                value = detail.konfirmasiPassword,
+                onValueChange = { viewModel.updateRegisterState(detail.copy(konfirmasiPassword = it)) },
+                label = { Text("Ulangi Kata Sandi *") },
                 leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 singleLine = true,
@@ -357,17 +381,23 @@ fun RegisterScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(modifier = Modifier.height(22.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             Button(
-                onClick = { onRegister(namaLengkap, namaUsaha, email, password, confirmPassword) },
-                enabled = !uiState.isLoading,
+                onClick = {
+                    coroutineScope.launch {
+                        if (viewModel.register()) {
+                            onNavigateBack()
+                        }
+                    }
+                },
+                enabled = !viewModel.isLoading,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {
-                if (uiState.isLoading) {
+                if (viewModel.isLoading) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(22.dp),
                         color = MaterialTheme.colorScheme.onPrimary,
@@ -376,21 +406,6 @@ fun RegisterScreen(
                 } else {
                     Text("Simpan & Daftar", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            OutlinedButton(
-                onClick = {
-                    onClearMessages()
-                    onBackToLogin()
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Text("Kembali ke Halaman Masuk", style = MaterialTheme.typography.labelLarge)
             }
         }
     }
