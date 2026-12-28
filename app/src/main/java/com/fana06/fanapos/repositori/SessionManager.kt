@@ -1,29 +1,25 @@
-package com.fana06.fanapos.data.local
+package com.fana06.fanapos.repositori
 
 import android.content.Context
 import android.content.SharedPreferences
 import com.fana06.fanapos.BuildConfig
-import com.fana06.fanapos.data.model.UserDto
-import com.google.gson.Gson
+import com.fana06.fanapos.modeldata.DataUser
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.json.Json
 
-/**
- * Manages JWT tokens, active user profile, and API server URL in local SharedPreferences.
- * Room database is intentionally not used per SRS v0.2 section 2.5.
- */
 class SessionManager(context: Context) {
 
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    private val gson = Gson()
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     private val _currentUser = MutableStateFlow(loadUser())
-    val currentUser: StateFlow<UserDto?> = _currentUser.asStateFlow()
+    val currentUser: StateFlow<DataUser?> = _currentUser.asStateFlow()
 
     private val _sessionExpiredEvent = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val sessionExpiredEvent: SharedFlow<Unit> = _sessionExpiredEvent.asSharedFlow()
@@ -45,21 +41,21 @@ class SessionManager(context: Context) {
         prefs.edit().putString(KEY_BASE_URL, normalized).apply()
     }
 
-    fun saveSession(accessToken: String, refreshToken: String, user: UserDto) {
+    fun saveSession(accessToken: String, refreshToken: String, user: DataUser) {
         prefs.edit()
             .putString(KEY_ACCESS_TOKEN, accessToken)
             .putString(KEY_REFRESH_TOKEN, refreshToken)
-            .putString(KEY_USER_JSON, gson.toJson(user))
+            .putString(KEY_USER_JSON, json.encodeToString(DataUser.serializer(), user))
             .apply()
         _currentUser.value = user
     }
 
-    fun updateTokens(accessToken: String, refreshToken: String, user: UserDto? = null) {
+    fun updateTokens(accessToken: String, refreshToken: String, user: DataUser? = null) {
         val editor = prefs.edit()
             .putString(KEY_ACCESS_TOKEN, accessToken)
             .putString(KEY_REFRESH_TOKEN, refreshToken)
         if (user != null) {
-            editor.putString(KEY_USER_JSON, gson.toJson(user))
+            editor.putString(KEY_USER_JSON, json.encodeToString(DataUser.serializer(), user))
             _currentUser.value = user
         }
         editor.apply()
@@ -77,9 +73,9 @@ class SessionManager(context: Context) {
         }
     }
 
-    private fun loadUser(): UserDto? {
-        val json = prefs.getString(KEY_USER_JSON, null) ?: return null
-        return runCatching { gson.fromJson(json, UserDto::class.java) }.getOrNull()
+    private fun loadUser(): DataUser? {
+        val raw = prefs.getString(KEY_USER_JSON, null) ?: return null
+        return runCatching { json.decodeFromString(DataUser.serializer(), raw) }.getOrNull()
     }
 
     companion object {

@@ -1,4 +1,4 @@
-package com.fana06.fanapos.data.local
+package com.fana06.fanapos.repositori
 
 import android.content.Context
 import android.content.Intent
@@ -9,19 +9,13 @@ import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.os.Environment
 import androidx.core.content.FileProvider
-import com.fana06.fanapos.data.model.TransaksiDetailDto
+import com.fana06.fanapos.modeldata.DataDetailTransaksi
 import com.fana06.fanapos.utils.Formatters
 import java.io.File
 import java.io.FileOutputStream
 
-/**
- * Handles local device storage for product images and PDF transaction receipts (REQ-12, SRS 4.2).
- */
 object LocalFileStorage {
 
-    /**
-     * Copies a picked image URI into app-internal storage so its local path stays valid.
-     */
     fun saveProductImage(context: Context, sourceUri: Uri): Result<String> = runCatching {
         val dir = File(context.filesDir, "product_images").apply {
             if (!exists()) mkdirs()
@@ -38,10 +32,7 @@ object LocalFileStorage {
         destFile.absolutePath
     }
 
-    /**
-     * Generates a PDF receipt for a completed transaction and stores it locally (REQ-12).
-     */
-    fun generateReceiptPdf(context: Context, trx: TransaksiDetailDto): Result<File> = runCatching {
+    fun generateReceiptPdf(context: Context, trx: DataDetailTransaksi): Result<File> = runCatching {
         val baseDir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.filesDir
         val receiptsDir = File(baseDir, "receipts").apply {
             if (!exists()) mkdirs()
@@ -133,11 +124,9 @@ object LocalFileStorage {
         canvas.drawLine(margin, y, rightX, y, linePaint)
         y += 18f
 
-        val totalLabel = "TOTAL"
         val totalValue = Formatters.formatRupiah(trx.totalHarga)
-        canvas.drawText(totalLabel, margin, y, boldPaint)
-        val totalWidth = boldPaint.measureText(totalValue)
-        canvas.drawText(totalValue, rightX - totalWidth, y, boldPaint)
+        canvas.drawText("TOTAL", margin, y, boldPaint)
+        canvas.drawText(totalValue, rightX - boldPaint.measureText(totalValue), y, boldPaint)
         y += lineHeight
 
         if (trx.jumlahBayar != null) {
