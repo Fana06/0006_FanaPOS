@@ -1,3 +1,31 @@
 <resources>
     <string name="app_name">FanaPOS</string>
+    <string name="title_login">Masuk FanaPOS</string>
+    <string name="title_register">Daftar Akun UMKM</string>
+    <string name="title_home">Menu Utama FanaPOS</string>
+    <string name="title_kasir">Kasir (Jual Barang)</string>
+    <string name="title_produk">Barang &amp; Stok</string>
+    <string name="title_entry_produk">Tambah Barang Baru</string>
+    <string name="title_detail_produk">Detail Barang</string>
+    <string name="title_edit_produk">Ubah Data Barang</string>
+    <string name="title_kategori">Kelompok Barang</string>
+    <string name="title_keuangan">Catatan Uang</string>
+    <string name="title_entry_keuangan">Catat Uang Baru</string>
+    <string name="title_edit_keuangan">Ubah Catatan Uang</string>
+    <string name="title_riwayat">Daftar Nota Penjualan</string>
+    <string name="title_detail_transaksi">Rincian Nota Penjualan</string>
+    <string name="title_laporan">Laporan Usaha</string>
+
+    <string name="back">Kembali</string>
+    <string name="retry">Coba Lagi</string>
+    <string name="gagal_muat">Gagal memuat data. Periksa koneksi internet Anda.</string>
+    <string name="btn_simpan">Simpan</string>
+    <string name="btn_ubah">Ubah</string>
+    <string name="btn_hapus">Hapus</string>
+    <string name="btn_batal">Batal</string>
+    <string name="perhatian">Perhatian!</string>
+    <string name="tanya_hapus">Apakah Anda yakin ingin menghapus data ini?</string>
+    <string name="ya">Ya, Hapus</string>
+    <string name="tidak">Tidak</string>
+    <string name="required_field">* Wajib diisi</string>
 </resources>
