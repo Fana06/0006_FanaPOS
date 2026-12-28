@@ -199,12 +199,17 @@ fun ActionChipButton(
         modifier = modifier.height(44.dp),
         shape = RoundedCornerShape(10.dp),
         border = BorderStroke(1.dp, tint.copy(alpha = 0.5f)),
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = tint)
     ) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(modifier = Modifier.width(5.dp))
-        Text(text, style = MaterialTheme.typography.labelLarge)
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 

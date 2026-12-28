@@ -157,7 +157,7 @@ fun HalamanHome(
                                 )
                             }
                             ActionChipButton(
-                                text = "Cara Pakai",
+                                text = "Panduan",
                                 icon = Icons.AutoMirrored.Filled.HelpOutline,
                                 onClick = { showGuideDialog = true },
                                 tint = TealSecondary,
