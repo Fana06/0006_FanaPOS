@@ -1,11 +1,10 @@
-package com.fana06.fanapos.data.remote
+package com.fana06.fanapos.apiservice
 
-import com.fana06.fanapos.data.local.SessionManager
-import com.fana06.fanapos.data.model.ApiResponse
-import com.fana06.fanapos.data.model.AuthDataDto
-import com.fana06.fanapos.data.model.RefreshTokenRequest
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
+import com.fana06.fanapos.modeldata.ApiResponse
+import com.fana06.fanapos.modeldata.DataAuth
+import com.fana06.fanapos.modeldata.RefreshTokenRequest
+import com.fana06.fanapos.repositori.SessionManager
+import kotlinx.serialization.json.Json
 import okhttp3.Authenticator
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -14,15 +13,12 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.Route
 
-/**
- * Automatically refreshes expired JWT Access Tokens using the stored Refresh Token (REQ-2).
- */
 class TokenAuthenticator(
     private val sessionManager: SessionManager,
-    private val rawClient: OkHttpClient
+    private val rawClient: OkHttpClient,
+    private val json: Json
 ) : Authenticator {
 
-    private val gson = Gson()
     private val lock = Any()
 
     override fun authenticate(route: Route?, response: Response): Request? {
@@ -52,7 +48,10 @@ class TokenAuthenticator(
             }
 
             val refreshUrl = "${sessionManager.getBaseUrl()}auth/refresh"
-            val payloadJson = gson.toJson(RefreshTokenRequest(refreshToken))
+            val payloadJson = json.encodeToString(
+                RefreshTokenRequest.serializer(),
+                RefreshTokenRequest(refreshToken)
+            )
             val refreshRequest = Request.Builder()
                 .url(refreshUrl)
                 .post(payloadJson.toRequestBody("application/json".toMediaType()))
@@ -62,8 +61,10 @@ class TokenAuthenticator(
                 rawClient.newCall(refreshRequest).execute().use { res ->
                     if (!res.isSuccessful) return@use null
                     val bodyStr = res.body?.string() ?: return@use null
-                    val type = object : TypeToken<ApiResponse<AuthDataDto>>() {}.type
-                    val parsed: ApiResponse<AuthDataDto> = gson.fromJson(bodyStr, type)
+                    val parsed = json.decodeFromString(
+                        ApiResponse.serializer(DataAuth.serializer()),
+                        bodyStr
+                    )
                     if (parsed.success) parsed.data else null
                 }
             }.getOrNull()

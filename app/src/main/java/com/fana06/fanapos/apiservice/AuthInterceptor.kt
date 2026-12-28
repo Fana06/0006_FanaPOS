@@ -1,14 +1,11 @@
-package com.fana06.fanapos.data.remote
+package com.fana06.fanapos.apiservice
 
 import com.fana06.fanapos.BuildConfig
-import com.fana06.fanapos.data.local.SessionManager
+import com.fana06.fanapos.repositori.SessionManager
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.Response
 
-/**
- * Attaches JWT Access Token to protected API calls and applies configurable base URL.
- */
 class AuthInterceptor(
     private val sessionManager: SessionManager
 ) : Interceptor {
