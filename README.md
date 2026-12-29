@@ -88,17 +88,18 @@ Berikut adalah linimasa pengembangan proyek **0006_FanaPOS** yang direkonstruksi
 📅 **29 Desember 2026 — Sistem Desain UI (6 Prinsip UX) & Audit CRUD/Validasi**
 - **Sistem Desain, Spacing, Type Scale & Semantic Color** ( `7d2438d`, `a24cee4` ): Pembuatan token `FanaSpacing` grid 4dp/8dp (`Spacing.kt`), Type Scale dengan angka tabular (`Type.kt`), `FanaSemanticColors` (`Color.kt`), `StatusBadge`, `ThumbZoneBottomBar`, animasi `pressScale`, dan `FanaStateTransition`.
 - **Visual Hierarchy, Thumb Zone & Validasi Halaman Inti** ( `ce21e04`, `ab7940e` ): Penerapan Hero Card `Penjualan Hari Ini` & saldo kas, `ThumbZoneBottomBar` untuk aksi utama satu tangan, `imePadding()`, validasi form inline (`isError` & `supportingText`), serta umpan balik haptik di seluruh layar.
-- **Audit Validasi, Unit Test CRUD & Dokumentasi Progress** ( `57d3f51` ): Penambahan `ValidationAndCrudViewModelTest` (total 22 unit test lulus), pengujian CRUD & validasi langsung pada emulator, serta pembaruan linimasa progress di `README.md`.
+- **Audit Validasi, Unit Test CRUD & Dokumentasi Progress** ( `57d3f51`, `05f3b82` ): Penambahan `ValidationAndCrudViewModelTest` (total 22 unit test lulus), pengujian CRUD & validasi langsung pada emulator, serta pembaruan linimasa progress di `README.md`.
+- **Konfigurasi Endpoint Lokal Tanpa Server Eksternal** ( `1debad7`, `c419e35` ): Penghapusan referensi server eksternal dan penyelarasan `BASE_URL`, `network_security_config.xml`, serta preset pengaturan server ke backend lokal (`10.0.2.2:3001` / `localhost:3001` via `adb reverse`).
 
 ---
 
 ## Cara Menjalankan
 
-1. Jalankan backend `0006_API_FanaPOS` (lokal di port `3000` atau URL server yang aktif).
+1. Jalankan backend `0006_API_FanaPOS` secara lokal di laptop (PostgreSQL lokal `localhost:5432/fanapos`, Express API di port `3001` via `npm start`).
 2. Buka folder `0006_FanaPOS` menggunakan Android Studio.
-3. Pada layar Login, tekan **Pengaturan Alamat Server** jika perlu memilih endpoint:
-   - Emulator lokal: `http://10.0.2.2:3000/api/`
-   - Server HTTPS: `https://fana.tail1072f2.ts.net:8443/api/`
+3. Pada layar Login, tekan **Pengaturan Alamat Server** jika perlu memilih endpoint lokal:
+   - Emulator Android: `http://10.0.2.2:3001/api/` (default)
+   - HP fisik lewat kabel USB (`adb reverse tcp:3001 tcp:3001`): `http://localhost:3001/api/`
 4. Jalankan unit test dengan perintah:
    ```powershell
    .\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
