@@ -278,16 +278,16 @@ fun HalamanLogin(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(FanaTheme.spacing.xs)) {
                         OutlinedButton(
-                            onClick = { urlInput = "https://fana.tail1072f2.ts.net:8443/api/" },
+                            onClick = { urlInput = "http://10.0.2.2:3001/api/" },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Server Online", maxLines = 1)
+                            Text("Emulator Lokal", maxLines = 1)
                         }
                         OutlinedButton(
-                            onClick = { urlInput = "http://10.0.2.2:3000/api/" },
+                            onClick = { urlInput = "http://localhost:3001/api/" },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Laptop Lokal", maxLines = 1)
+                            Text("HP USB / Lokal", maxLines = 1)
                         }
                     }
                 }
