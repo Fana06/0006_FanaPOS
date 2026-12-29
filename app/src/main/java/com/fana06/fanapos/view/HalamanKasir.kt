@@ -1,7 +1,14 @@
 package com.fana06.fanapos.view
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,8 +58,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -60,8 +68,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fana06.fanapos.R
 import com.fana06.fanapos.repositori.LocalFileStorage
-import com.fana06.fanapos.ui.theme.SuccessContainer
-import com.fana06.fanapos.ui.theme.SuccessGreen
+import com.fana06.fanapos.ui.theme.FanaTheme
+import com.fana06.fanapos.ui.theme.tabular
 import com.fana06.fanapos.utils.Formatters
 import com.fana06.fanapos.view.route.DestinasiKasir
 import com.fana06.fanapos.viewmodel.KasirViewModel
@@ -76,22 +84,69 @@ fun HalamanKasir(
     viewModel: KasirViewModel = viewModel(factory = PenyediaViewModel.Factory)
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val semantic = FanaTheme.colors
+    val spacing = FanaTheme.spacing
     var showCheckoutDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(viewModel.transaksiSelesai) {
         if (viewModel.transaksiSelesai != null) {
             showCheckoutDialog = false
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
     }
 
     Scaffold(
         modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             FanaPosTopAppBar(
                 title = stringResource(DestinasiKasir.titleRes),
                 canNavigateBack = true,
                 navigateUp = navigateBack
             )
+        },
+        bottomBar = {
+            AnimatedVisibility(
+                visible = viewModel.keranjang.isNotEmpty(),
+                enter = slideInVertically { it } + fadeIn(),
+                exit = slideOutVertically { it } + fadeOut()
+            ) {
+                val checkoutInteraction = remember { MutableInteractionSource() }
+                ThumbZoneBottomBar(containerColor = MaterialTheme.colorScheme.primaryContainer) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${viewModel.totalItem} barang dipilih",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                text = Formatters.formatRupiah(viewModel.totalBelanja),
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                        Button(
+                            onClick = { showCheckoutDialog = true },
+                            interactionSource = checkoutInteraction,
+                            modifier = Modifier
+                                .height(spacing.primaryButtonHeight)
+                                .pressScale(checkoutInteraction),
+                            shape = RoundedCornerShape(spacing.pillRadius)
+                        ) {
+                            Icon(Icons.Default.ShoppingCart, contentDescription = null)
+                            Spacer(modifier = Modifier.width(spacing.xs))
+                            Text("Bayar Sekarang", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
         }
     ) { innerPadding ->
         Column(
@@ -99,27 +154,30 @@ fun HalamanKasir(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            Column(modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.padding_medium), vertical = 8.dp)) {
+            Column(
+                modifier = Modifier.padding(horizontal = spacing.md, vertical = spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
+            ) {
                 Text(
                     text = "Ketuk tombol Tambah pada barang yang dibeli",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.height(8.dp))
                 SearchBarField(
                     query = viewModel.searchQuery,
                     onQueryChange = viewModel::onSearchChange,
                     placeholder = "Ketik nama barang yang dicari..."
                 )
-                viewModel.pesanError?.let {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    ErrorBanner(message = it, onDismiss = viewModel::clearError)
+                AnimatedVisibility(visible = viewModel.pesanError != null && !showCheckoutDialog) {
+                    viewModel.pesanError?.let {
+                        ErrorBanner(message = it, onDismiss = viewModel::clearError)
+                    }
                 }
             }
 
             LazyRow(
-                contentPadding = PaddingValues(horizontal = dimensionResource(R.dimen.padding_medium)),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                contentPadding = PaddingValues(horizontal = spacing.md),
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
                 item {
                     FilterChip(
@@ -140,82 +198,122 @@ fun HalamanKasir(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(spacing.xs))
 
             Box(modifier = Modifier.weight(1f)) {
-                when (val status = viewModel.statusUiKasir) {
-                    is StatusUiKasir.Loading -> LoadingScreen()
-                    is StatusUiKasir.Error -> ErrorScreen(pesan = status.pesan, retryAction = viewModel::loadCatalog)
-                    is StatusUiKasir.Success -> {
-                        if (status.produk.isEmpty()) {
-                            EmptyStateBox(
-                                title = "Barang belum tersedia",
-                                subtitle = "Tambahkan barang terlebih dahulu melalui menu Barang & Stok"
-                            )
-                        } else {
-                            LazyColumn(
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                items(status.produk, key = { it.idProduk }) { produk ->
-                                    val inCartQty = viewModel.keranjang.firstOrNull { it.produk.idProduk == produk.idProduk }?.jumlah ?: 0
-                                    Card(
-                                        shape = RoundedCornerShape(14.dp),
-                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(14.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
+                FanaStateTransition(targetState = viewModel.statusUiKasir) { status ->
+                    when (status) {
+                        is StatusUiKasir.Loading -> LoadingScreen()
+                        is StatusUiKasir.Error -> ErrorScreen(pesan = status.pesan, retryAction = viewModel::loadCatalog)
+                        is StatusUiKasir.Success -> {
+                            if (status.produk.isEmpty()) {
+                                EmptyStateBox(
+                                    title = "Barang belum tersedia",
+                                    subtitle = "Tambahkan barang terlebih dahulu melalui menu Barang & Stok",
+                                    modifier = Modifier.padding(horizontal = spacing.md)
+                                )
+                            } else {
+                                LazyColumn(
+                                    contentPadding = PaddingValues(
+                                        start = spacing.md,
+                                        end = spacing.md,
+                                        top = spacing.xxs,
+                                        bottom = spacing.md
+                                    ),
+                                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                                ) {
+                                    items(status.produk, key = { it.idProduk }) { produk ->
+                                        val inCartQty = viewModel.keranjang
+                                            .firstOrNull { it.produk.idProduk == produk.idProduk }
+                                            ?.jumlah ?: 0
+                                        val stockTone = when {
+                                            produk.stok <= 0 -> StatusTone.DANGER
+                                            produk.stok <= 5 -> StatusTone.WARNING
+                                            else -> StatusTone.SUCCESS
+                                        }
+
+                                        Card(
+                                            shape = RoundedCornerShape(spacing.cardRadius),
+                                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                            border = BorderStroke(
+                                                width = if (inCartQty > 0) 1.5.dp else 1.dp,
+                                                color = if (inCartQty > 0) MaterialTheme.colorScheme.primary else semantic.outlineSubtle
+                                            )
                                         ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(produk.namaProduk, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                                Text(
-                                                    text = "${Formatters.formatRupiah(produk.harga)} / ${produk.satuan}",
-                                                    style = MaterialTheme.typography.bodyLarge,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                                Text(
-                                                    text = if (produk.stok > 0) "Sisa stok: ${produk.stok} ${produk.satuan}" else "Stok Habis",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = if (produk.stok <= 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.width(10.dp))
-                                            if (inCartQty > 0) {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    FilledTonalIconButton(
-                                                        onClick = { viewModel.ubahJumlahKeranjang(produk.idProduk, -1) },
-                                                        modifier = Modifier.size(44.dp)
-                                                    ) {
-                                                        Icon(Icons.Default.Remove, contentDescription = "Kurangi")
-                                                    }
-                                                    Text(
-                                                        text = inCartQty.toString(),
-                                                        style = MaterialTheme.typography.titleMedium,
-                                                        fontWeight = FontWeight.Bold,
-                                                        modifier = Modifier.padding(horizontal = 10.dp)
-                                                    )
-                                                    FilledTonalIconButton(
-                                                        onClick = { viewModel.ubahJumlahKeranjang(produk.idProduk, 1) },
-                                                        modifier = Modifier.size(44.dp)
-                                                    ) {
-                                                        Icon(Icons.Default.Add, contentDescription = "Tambah")
-                                                    }
-                                                }
-                                            } else {
-                                                Button(
-                                                    onClick = { viewModel.tambahKeKeranjang(produk) },
-                                                    enabled = produk.stok > 0,
-                                                    modifier = Modifier.height(46.dp),
-                                                    shape = RoundedCornerShape(12.dp)
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(spacing.md)
+                                                    .animateContentSize(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.weight(1f),
+                                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                                 ) {
-                                                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
-                                                    Spacer(modifier = Modifier.width(4.dp))
-                                                    Text(if (produk.stok > 0) "Tambah" else "Habis")
+                                                    Text(
+                                                        produk.namaProduk,
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                    Text(
+                                                        text = "${Formatters.formatRupiah(produk.harga)} / ${produk.satuan}",
+                                                        style = MaterialTheme.typography.titleMedium.tabular(),
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                    StatusBadge(
+                                                        text = if (produk.stok > 0) "Sisa stok: ${produk.stok} ${produk.satuan}" else "Stok Habis",
+                                                        tone = stockTone
+                                                    )
+                                                }
+                                                Spacer(modifier = Modifier.width(spacing.sm))
+                                                if (inCartQty > 0) {
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        FilledTonalIconButton(
+                                                            onClick = {
+                                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                viewModel.ubahJumlahKeranjang(produk.idProduk, -1)
+                                                            },
+                                                            modifier = Modifier.size(spacing.minTouchTarget)
+                                                        ) {
+                                                            Icon(Icons.Default.Remove, contentDescription = "Kurangi")
+                                                        }
+                                                        Text(
+                                                            text = inCartQty.toString(),
+                                                            style = MaterialTheme.typography.titleLarge.tabular(),
+                                                            fontWeight = FontWeight.Bold,
+                                                            modifier = Modifier.padding(horizontal = spacing.sm)
+                                                        )
+                                                        FilledTonalIconButton(
+                                                            onClick = {
+                                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                viewModel.ubahJumlahKeranjang(produk.idProduk, 1)
+                                                            },
+                                                            modifier = Modifier.size(spacing.minTouchTarget)
+                                                        ) {
+                                                            Icon(Icons.Default.Add, contentDescription = "Tambah")
+                                                        }
+                                                    }
+                                                } else {
+                                                    val addInteraction = remember { MutableInteractionSource() }
+                                                    Button(
+                                                        onClick = {
+                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                            viewModel.tambahKeKeranjang(produk)
+                                                        },
+                                                        enabled = produk.stok > 0,
+                                                        interactionSource = addInteraction,
+                                                        modifier = Modifier
+                                                            .height(spacing.minTouchTarget)
+                                                            .pressScale(addInteraction),
+                                                        shape = RoundedCornerShape(spacing.pillRadius)
+                                                    ) {
+                                                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+                                                        Spacer(modifier = Modifier.width(4.dp))
+                                                        Text(if (produk.stok > 0) "Tambah" else "Habis")
+                                                    }
                                                 }
                                             }
                                         }
@@ -226,45 +324,14 @@ fun HalamanKasir(
                     }
                 }
             }
-
-            if (viewModel.keranjang.isNotEmpty()) {
-                Surface(
-                    tonalElevation = 8.dp,
-                    shadowElevation = 8.dp,
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column {
-                            Text("${viewModel.totalItem} barang dipilih", style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                text = "Total: ${Formatters.formatRupiah(viewModel.totalBelanja)}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        }
-                        Button(
-                            onClick = { showCheckoutDialog = true },
-                            modifier = Modifier.height(50.dp),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(Icons.Default.ShoppingCart, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Bayar Sekarang")
-                        }
-                    }
-                }
-            }
         }
     }
 
     if (showCheckoutDialog) {
+        val bayarKurang = viewModel.metodeBayar == "Tunai" &&
+            viewModel.jumlahBayarText.isNotBlank() &&
+            (viewModel.jumlahBayarAngka ?: 0.0) < viewModel.totalBelanja
+
         AlertDialog(
             onDismissRequest = { if (!viewModel.isSubmitting) showCheckoutDialog = false },
             title = {
@@ -273,7 +340,7 @@ fun HalamanKasir(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Rincian Pembayaran", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Rincian Pembayaran", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     TextButton(onClick = {
                         viewModel.kosongkanKeranjang()
                         showCheckoutDialog = false
@@ -287,7 +354,7 @@ fun HalamanKasir(
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
                     viewModel.keranjang.forEach { item ->
                         Row(
@@ -299,19 +366,29 @@ fun HalamanKasir(
                                 Text(item.produk.namaProduk, fontWeight = FontWeight.SemiBold)
                                 Text(
                                     "${item.jumlah} x ${Formatters.formatRupiah(item.produk.harga)}",
-                                    style = MaterialTheme.typography.bodySmall
+                                    style = MaterialTheme.typography.bodySmall.tabular(),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Text(Formatters.formatRupiah(item.subtotal), fontWeight = FontWeight.Bold)
+                            Text(
+                                Formatters.formatRupiah(item.subtotal),
+                                style = MaterialTheme.typography.bodyLarge.tabular(),
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
-                    HorizontalDivider()
+                    HorizontalDivider(color = semantic.outlineSubtle)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Total Belanja", fontWeight = FontWeight.Bold)
-                        Text(Formatters.formatRupiah(viewModel.totalBelanja), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text("Total Belanja", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            Formatters.formatRupiah(viewModel.totalBelanja),
+                            style = MaterialTheme.typography.titleLarge.tabular(),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
                     Text("Pilih Cara Bayar:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                         listOf("Tunai", "QRIS", "Transfer").forEach { metode ->
                             FilterChip(
                                 selected = viewModel.metodeBayar == metode,
@@ -324,44 +401,61 @@ fun HalamanKasir(
                         value = viewModel.jumlahBayarText,
                         onValueChange = viewModel::onJumlahBayarChange,
                         label = { Text("Uang Diterima (Rp)") },
+                        isError = bayarKurang,
+                        supportingText = if (bayarKurang) {
+                            { Text("Uang diterima kurang dari total belanja") }
+                        } else null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
+                        shape = RoundedCornerShape(spacing.pillRadius),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                         item {
-                            OutlinedButton(onClick = {
-                                viewModel.onJumlahBayarChange(viewModel.totalBelanja.toLong().toString())
-                            }) {
+                            OutlinedButton(
+                                onClick = { viewModel.onJumlahBayarChange(viewModel.totalBelanja.toLong().toString()) },
+                                shape = RoundedCornerShape(spacing.pillRadius)
+                            ) {
                                 Text("Uang Pas")
                             }
                         }
                         items(listOf(10000L, 20000L, 50000L, 100000L)) { nominal ->
-                            OutlinedButton(onClick = {
-                                viewModel.onJumlahBayarChange(nominal.toString())
-                            }) {
+                            OutlinedButton(
+                                onClick = { viewModel.onJumlahBayarChange(nominal.toString()) },
+                                shape = RoundedCornerShape(spacing.pillRadius)
+                            ) {
                                 Text(Formatters.formatRupiah(nominal.toDouble()))
                             }
                         }
                     }
-                    if ((viewModel.jumlahBayarAngka ?: 0.0) >= viewModel.totalBelanja && viewModel.jumlahBayarText.isNotBlank()) {
+                    AnimatedVisibility(
+                        visible = (viewModel.jumlahBayarAngka ?: 0.0) >= viewModel.totalBelanja &&
+                            viewModel.jumlahBayarText.isNotBlank()
+                    ) {
                         Surface(
-                            color = SuccessContainer,
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, SuccessGreen.copy(alpha = 0.4f)),
+                            color = semantic.successContainer,
+                            shape = RoundedCornerShape(spacing.pillRadius),
+                            border = BorderStroke(1.dp, semantic.success.copy(alpha = 0.4f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                modifier = Modifier.fillMaxWidth().padding(spacing.sm),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("Uang Kembali:", fontWeight = FontWeight.Bold)
-                                Text(Formatters.formatRupiah(viewModel.kembalian), fontWeight = FontWeight.Bold, color = SuccessGreen)
+                                Text("Uang Kembali:", fontWeight = FontWeight.Bold, color = semantic.success)
+                                Text(
+                                    Formatters.formatRupiah(viewModel.kembalian),
+                                    style = MaterialTheme.typography.titleMedium.tabular(),
+                                    fontWeight = FontWeight.Bold,
+                                    color = semantic.success
+                                )
                             }
                         }
                     }
-                    viewModel.pesanError?.let {
-                        ErrorBanner(message = it, onDismiss = viewModel::clearError)
+                    AnimatedVisibility(visible = viewModel.pesanError != null) {
+                        viewModel.pesanError?.let {
+                            ErrorBanner(message = it, onDismiss = viewModel::clearError)
+                        }
                     }
                 }
             },
@@ -369,12 +463,13 @@ fun HalamanKasir(
                 Button(
                     onClick = viewModel::simpanTransaksi,
                     enabled = !viewModel.isSubmitting,
-                    modifier = Modifier.height(48.dp)
+                    shape = RoundedCornerShape(spacing.pillRadius),
+                    modifier = Modifier.height(spacing.minTouchTarget)
                 ) {
                     if (viewModel.isSubmitting) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                     } else {
-                        Text("Selesaikan Penjualan")
+                        Text("Selesaikan Penjualan", fontWeight = FontWeight.Bold)
                     }
                 }
             },
@@ -382,7 +477,8 @@ fun HalamanKasir(
                 OutlinedButton(
                     onClick = { showCheckoutDialog = false },
                     enabled = !viewModel.isSubmitting,
-                    modifier = Modifier.height(48.dp)
+                    shape = RoundedCornerShape(spacing.pillRadius),
+                    modifier = Modifier.height(spacing.minTouchTarget)
                 ) {
                     Text(stringResource(R.string.btn_batal))
                 }
