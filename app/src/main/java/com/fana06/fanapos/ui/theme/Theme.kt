@@ -4,6 +4,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 
 private val DarkColorScheme = darkColorScheme(
@@ -27,6 +29,9 @@ private val LightColorScheme = lightColorScheme(
     tertiaryContainer = AmberContainer,
     background = SlateBackground,
     surface = SlateSurface,
+    surfaceVariant = SlateSurfaceSubtle,
+    outline = SlateOutline,
+    outlineVariant = SlateOutline,
     onBackground = SlateText,
     onSurface = SlateText,
     onSurfaceVariant = SlateMuted,
@@ -34,16 +39,35 @@ private val LightColorScheme = lightColorScheme(
     errorContainer = RoseContainer
 )
 
+object FanaTheme {
+    val colors: FanaSemanticColors
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalFanaSemanticColors.current
+
+    val spacing: FanaSpacing
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalFanaSpacing.current
+}
+
 @Composable
 fun FanaPOSTheme(
     darkTheme: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val semanticColors = FanaSemanticColors()
+    val spacing = FanaSpacing()
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+    CompositionLocalProvider(
+        LocalFanaSemanticColors provides semanticColors,
+        LocalFanaSpacing provides spacing
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            content = content
+        )
+    }
 }
