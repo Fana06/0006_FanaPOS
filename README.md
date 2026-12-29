@@ -55,6 +55,43 @@ Repository ini disusun sesuai **SRS FanaPOS v0.2**, **Pedoman Project Akhir Peng
 
 ---
 
+## Progress Pengembangan (Berdasarkan Riwayat Git Commit)
+
+Berikut adalah linimasa pengembangan proyek **0006_FanaPOS** yang direkonstruksi secara riil berdasarkan riwayat git commit (dikelompokkan per tanggal pengerjaan):
+
+📅 **22 Desember 2026 — Inisialisasi Proyek**
+- **Setup Awal Proyek Android** ( `b8dfa51`, `35d2511` ): Inisialisasi proyek Jetpack Compose dengan Gradle Kotlin DSL, konfigurasi JVM daemon, dan penamaan proyek `0006_FanaPOS`.
+
+📅 **23 Desember 2026 — Konfigurasi & Lapisan Data**
+- **Konfigurasi Dependensi & Keamanan** ( `b9b26a4` ): Penambahan dependensi Compose Material 3, Navigation, Retrofit, OkHttp, Coil, `FileProvider`, dan tema dasar.
+- **Lapisan Data, JWT & Penyimpanan Lokal** ( `ff9bce0` ): Implementasi model API, manajemen sesi JWT Access/Refresh Token, penyimpanan foto & nota PDF lokal, serta repositori jaringan.
+
+📅 **24 Desember 2026 — MVVM, Layar Utama & Pengujian Awal**
+- **ViewModel & Komponen UI** ( `e7d7ef8` ): Implementasi state management MVVM serta komponen antarmuka reusable.
+- **Implementasi Layar Compose & Navigasi** ( `424251e` ): Pembangunan halaman Login/Register, Dashboard, Kasir, Produk & Kategori, Keuangan, Riwayat/Laporan, Navigation Graph, dan unit test awal.
+
+📅 **25 Desember 2026 — Penyempurnaan Aksesibilitas & UI UMKM**
+- **Tipografi, Kontras & Utilitas Format** ( `320d544`, `7a91520`, `31d64dd` ): Peningkatan ukuran teks ramah segala usia, warna kontras tinggi, formatter lokal Indonesia (`id-ID`), `ActionChipButton`, dan dialog konfirmasi hapus.
+- **Redesign Menu Utama, Auth & Fitur Inti** ( `a0a00ac`, `5116265`, `b296a5f` ): Penyederhanaan label Login/Register, grid menu 2x2 beserta panduan pengguna cepat, serta penyempurnaan seluruh layar Kasir, Produk, Keuangan, dan Laporan.
+
+📅 **26 Desember 2026 — Audit Bug, RBAC & Unit Test Regresi**
+- **Perbaikan Jaringan, PDF & Pencarian** ( `88b6dae`, `e9809db` ): Penyesuaian ukuran/pemotongan teks nota PDF, `AuthInterceptor` dinamis, debounce pencarian 300ms, dan sinkronisasi keranjang kasir.
+- **Validasi Form, RBAC & Regresi Test** ( `7ae6bbf`, `b94f094`, `782dd61` ): Pengamanan input dialog saat error, pembatasan akses role `Kasir` di UI, penanganan error share PDF, serta penambahan unit test regresi.
+
+📅 **28 Desember 2026 — Penyelarasan Struktur Materi Perkuliahan & Pedoman**
+- **Migrasi Dependensi & Resource** ( `fe47b6c`, `449f315` ): Migrasi ke `kotlinx-serialization` + `retrofit2-kotlinx-serialization-converter`, konfigurasi `AplikasiFanaPos`, `dimens.xml`, dan `strings.xml`.
+- **Paket `modeldata`, `apiservice` & `repositori`** ( `a522a4c`, `5bceb86`, `83af7d4`, `41b9a3b`, `0d0e642` ): Penataan ulang model data + mapper (`UiState...`, `Detail...`), `ServiceApiFanaPos`, `AuthInterceptor`, `TokenAuthenticator`, `SessionManager`, `LocalFileStorage`, dan `ContainerApp`/`DefaultContainerApp`.
+- **Navigasi & ViewModel Standar Kuliah** ( `0a3267b`, `61c7499`, `27322b6` ): Pemetaan 15 rute lewat `DestinasiNavigasi` serta penyusunan ViewModel + `PenyediaViewModel.Factory` dan `SavedStateHandle`.
+- **Layar Jetpack Compose (`Halaman...`) & Routing** ( `d7ae214`, `40cad38`, `57b7ce7`, `ff85da4`, `159394b` ): Implementasi seluruh layar `HalamanAuth`, `HalamanHome`, `HalamanKasir`, `HalamanKategori`, `HalamanProduk`/`Entry`/`Detail`/`Edit`, `HalamanKeuangan`/`Entry`/`Edit`, `HalamanRiwayat`/`DetailTransaksi`, `HalamanLaporan`, serta `HostNavigasi` di `PetaNavigasi`.
+- **Unit Test, Dokumentasi & Perbaikan Tampilan Awal** ( `fe8b9bd`, `2a38dfa`, `9d3d494` ): Penambahan `MainDispatcherRule`, `FakeRepositories`, test ViewModel & mapping, dokumentasi `README.md`, serta perbaikan `SplashScreen` & `Surface` root di `MainActivity`.
+
+📅 **29 Desember 2026 — Sistem Desain UI (6 Prinsip UX) & Audit CRUD/Validasi**
+- **Sistem Desain, Spacing, Type Scale & Semantic Color** ( `7d2438d`, `a24cee4` ): Pembuatan token `FanaSpacing` grid 4dp/8dp (`Spacing.kt`), Type Scale dengan angka tabular (`Type.kt`), `FanaSemanticColors` (`Color.kt`), `StatusBadge`, `ThumbZoneBottomBar`, animasi `pressScale`, dan `FanaStateTransition`.
+- **Visual Hierarchy, Thumb Zone & Validasi Halaman Inti** ( `ce21e04`, `ab7940e` ): Penerapan Hero Card `Penjualan Hari Ini` & saldo kas, `ThumbZoneBottomBar` untuk aksi utama satu tangan, `imePadding()`, validasi form inline (`isError` & `supportingText`), serta umpan balik haptik di seluruh layar.
+- **Audit Validasi, Unit Test CRUD & Dokumentasi Progress** ( `57d3f51` ): Penambahan `ValidationAndCrudViewModelTest` (total 22 unit test lulus), pengujian CRUD & validasi langsung pada emulator, serta pembaruan linimasa progress di `README.md`.
+
+---
+
 ## Cara Menjalankan
 
 1. Jalankan backend `0006_API_FanaPOS` (lokal di port `3000` atau URL server yang aktif).
