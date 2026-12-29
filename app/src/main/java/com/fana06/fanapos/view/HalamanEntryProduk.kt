@@ -3,12 +3,16 @@ package com.fana06.fanapos.view
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -20,9 +24,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -31,11 +36,15 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -46,6 +55,7 @@ import com.fana06.fanapos.modeldata.DataKategori
 import com.fana06.fanapos.modeldata.DetailProduk
 import com.fana06.fanapos.modeldata.UiStateProduk
 import com.fana06.fanapos.repositori.LocalFileStorage
+import com.fana06.fanapos.ui.theme.FanaTheme
 import com.fana06.fanapos.view.route.DestinasiEntryProduk
 import com.fana06.fanapos.viewmodel.EntryProdukViewModel
 import com.fana06.fanapos.viewmodel.PenyediaViewModel
@@ -62,9 +72,16 @@ fun HalamanEntryProduk(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val spacing = FanaTheme.spacing
+    val saveInteraction = remember { MutableInteractionSource() }
+
+    LaunchedEffect(Unit) {
+        viewModel.loadKategori()
+    }
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             FanaPosTopAppBar(
                 title = stringResource(DestinasiEntryProduk.titleRes),
@@ -72,24 +89,43 @@ fun HalamanEntryProduk(
                 navigateUp = navigateBack,
                 scrollBehavior = scrollBehavior
             )
+        },
+        bottomBar = {
+            ThumbZoneBottomBar {
+                Button(
+                    onClick = {
+                        coroutineScope.launch {
+                            if (viewModel.simpanProduk()) {
+                                navigateBack()
+                            }
+                        }
+                    },
+                    enabled = viewModel.uiStateProduk.isEntryValid && !viewModel.isLoading,
+                    interactionSource = saveInteraction,
+                    shape = RoundedCornerShape(spacing.pillRadius),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(spacing.primaryButtonHeight)
+                        .pressScale(saveInteraction)
+                ) {
+                    Text(
+                        text = if (viewModel.isLoading) "Menyimpan..." else stringResource(R.string.btn_simpan),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
         }
     ) { innerPadding ->
         EntryProdukBody(
             uiStateProduk = viewModel.uiStateProduk,
             daftarKategori = viewModel.daftarKategori,
-            isLoading = viewModel.isLoading,
             pesanError = viewModel.pesanError,
             onProdukValueChange = viewModel::updateUiState,
             onNavigateToKategori = navigateToKategori,
-            onSaveClick = {
-                coroutineScope.launch {
-                    if (viewModel.simpanProduk()) {
-                        navigateBack()
-                    }
-                }
-            },
             modifier = Modifier
                 .padding(innerPadding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .fillMaxWidth()
         )
@@ -100,19 +136,20 @@ fun HalamanEntryProduk(
 fun EntryProdukBody(
     uiStateProduk: UiStateProduk,
     daftarKategori: List<DataKategori>,
-    isLoading: Boolean,
     pesanError: String?,
     onProdukValueChange: (DetailProduk) -> Unit,
     onNavigateToKategori: (() -> Unit)? = null,
-    onSaveClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val spacing = FanaTheme.spacing
+    val semantic = FanaTheme.colors
+
     Column(
-        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_medium)),
-        modifier = modifier.padding(dimensionResource(R.dimen.padding_medium))
+        verticalArrangement = Arrangement.spacedBy(spacing.md),
+        modifier = modifier.padding(spacing.md)
     ) {
-        if (!pesanError.isNullOrBlank()) {
-            ErrorBanner(message = pesanError)
+        AnimatedVisibility(visible = !pesanError.isNullOrBlank()) {
+            pesanError?.let { ErrorBanner(message = it) }
         }
 
         if (daftarKategori.isEmpty() && onNavigateToKategori != null) {
@@ -122,31 +159,25 @@ fun EntryProdukBody(
             )
             OutlinedButton(
                 onClick = onNavigateToKategori,
-                modifier = Modifier.fillMaxWidth().height(48.dp)
+                shape = RoundedCornerShape(spacing.pillRadius),
+                modifier = Modifier.fillMaxWidth().height(spacing.minTouchTarget)
             ) {
                 Text("Buat Kelompok Barang Sekarang")
             }
         }
 
-        FormTambahProduk(
-            detailProduk = uiStateProduk.detailProduk,
-            daftarKategori = daftarKategori,
-            onValueChange = onProdukValueChange,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Button(
-            onClick = onSaveClick,
-            enabled = uiStateProduk.isEntryValid && !isLoading,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
+        Card(
+            shape = RoundedCornerShape(spacing.cardRadius),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, semantic.outlineSubtle)
         ) {
-            Text(
-                text = if (isLoading) "Menyimpan..." else stringResource(R.string.btn_simpan),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold
+            FormTambahProduk(
+                detailProduk = uiStateProduk.detailProduk,
+                daftarKategori = daftarKategori,
+                onValueChange = onProdukValueChange,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(spacing.md)
             )
         }
     }
@@ -161,6 +192,21 @@ fun FormTambahProduk(
     enabled: Boolean = true
 ) {
     val context = LocalContext.current
+    val spacing = FanaTheme.spacing
+    var touchedKode by remember { mutableStateOf(false) }
+    var touchedNama by remember { mutableStateOf(false) }
+    var touchedHarga by remember { mutableStateOf(false) }
+    var touchedStok by remember { mutableStateOf(false) }
+    var touchedSatuan by remember { mutableStateOf(false) }
+
+    val kodeErr = touchedKode && detailProduk.kodeProduk.isBlank()
+    val namaErr = touchedNama && detailProduk.namaProduk.isBlank()
+    val hargaNum = detailProduk.harga.toDoubleOrNull()
+    val hargaErr = touchedHarga && (hargaNum == null || hargaNum < 0)
+    val stokNum = detailProduk.stok.toIntOrNull()
+    val stokErr = touchedStok && (stokNum == null || stokNum < 0)
+    val satuanErr = touchedSatuan && detailProduk.satuan.isBlank()
+
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             LocalFileStorage.saveProductImage(context, uri)
@@ -176,10 +222,10 @@ fun FormTambahProduk(
 
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(spacing.sm)
     ) {
         Text("Pilih Kelompok Barang *", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
             items(daftarKategori, key = { it.idKategori }) { kat ->
                 FilterChip(
                     selected = detailProduk.idKategori == kat.idKategori,
@@ -192,8 +238,14 @@ fun FormTambahProduk(
 
         OutlinedTextField(
             value = detailProduk.kodeProduk,
-            onValueChange = { onValueChange(detailProduk.copy(kodeProduk = it)) },
+            onValueChange = {
+                touchedKode = true
+                onValueChange(detailProduk.copy(kodeProduk = it))
+            },
             label = { Text("Kode Barang * (contoh: BRG-01)") },
+            isError = kodeErr,
+            supportingText = if (kodeErr) { { Text("Kode barang wajib diisi") } } else null,
+            shape = RoundedCornerShape(spacing.pillRadius),
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled,
             singleLine = true
@@ -201,21 +253,31 @@ fun FormTambahProduk(
 
         OutlinedTextField(
             value = detailProduk.namaProduk,
-            onValueChange = { onValueChange(detailProduk.copy(namaProduk = it)) },
+            onValueChange = {
+                touchedNama = true
+                onValueChange(detailProduk.copy(namaProduk = it))
+            },
             label = { Text("Nama Barang *") },
+            isError = namaErr,
+            supportingText = if (namaErr) { { Text("Nama barang wajib diisi") } } else null,
+            shape = RoundedCornerShape(spacing.pillRadius),
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled,
             singleLine = true
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
             OutlinedTextField(
                 value = detailProduk.harga,
                 onValueChange = { raw ->
+                    touchedHarga = true
                     onValueChange(detailProduk.copy(harga = raw.filter { it.isDigit() || it == '.' }))
                 },
                 label = { Text("Harga Jual *") },
+                isError = hargaErr,
+                supportingText = if (hargaErr) { { Text("Isi angka >= 0") } } else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                shape = RoundedCornerShape(spacing.pillRadius),
                 modifier = Modifier.weight(1f),
                 enabled = enabled,
                 singleLine = true
@@ -223,10 +285,14 @@ fun FormTambahProduk(
             OutlinedTextField(
                 value = detailProduk.stok,
                 onValueChange = { raw ->
+                    touchedStok = true
                     onValueChange(detailProduk.copy(stok = raw.filter { it.isDigit() }))
                 },
                 label = { Text("Jumlah Stok *") },
+                isError = stokErr,
+                supportingText = if (stokErr) { { Text("Isi angka >= 0") } } else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                shape = RoundedCornerShape(spacing.pillRadius),
                 modifier = Modifier.weight(1f),
                 enabled = enabled,
                 singleLine = true
@@ -235,8 +301,14 @@ fun FormTambahProduk(
 
         OutlinedTextField(
             value = detailProduk.satuan,
-            onValueChange = { onValueChange(detailProduk.copy(satuan = it)) },
+            onValueChange = {
+                touchedSatuan = true
+                onValueChange(detailProduk.copy(satuan = it))
+            },
             label = { Text("Satuan * (pcs, bungkus, kg)") },
+            isError = satuanErr,
+            supportingText = if (satuanErr) { { Text("Satuan barang wajib diisi") } } else null,
+            shape = RoundedCornerShape(spacing.pillRadius),
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled,
             singleLine = true
@@ -245,16 +317,17 @@ fun FormTambahProduk(
         OutlinedButton(
             onClick = { imagePicker.launch("image/*") },
             enabled = enabled,
+            shape = RoundedCornerShape(spacing.pillRadius),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(spacing.minTouchTarget)
         ) {
             Icon(Icons.Default.Image, contentDescription = null)
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(spacing.xs))
             Text(if (detailProduk.gambarPath.isBlank()) "Pilih Foto Barang (Opsional)" else "Ganti Foto Barang")
         }
 
-        if (detailProduk.gambarPath.isNotBlank()) {
+        AnimatedVisibility(visible = detailProduk.gambarPath.isNotBlank()) {
             Text(
                 text = "Foto tersimpan: ${File(detailProduk.gambarPath).name}",
                 style = MaterialTheme.typography.bodySmall,
@@ -269,7 +342,5 @@ fun FormTambahProduk(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-
-        HorizontalDivider()
     }
 }

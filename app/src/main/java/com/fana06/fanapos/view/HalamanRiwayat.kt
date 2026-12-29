@@ -1,7 +1,10 @@
 package com.fana06.fanapos.view
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,11 +23,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -33,10 +36,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fana06.fanapos.modeldata.DataTransaksi
-import com.fana06.fanapos.ui.theme.RoseContainer
-import com.fana06.fanapos.ui.theme.RoseError
-import com.fana06.fanapos.ui.theme.SuccessContainer
-import com.fana06.fanapos.ui.theme.SuccessGreen
+import com.fana06.fanapos.ui.theme.FanaTheme
+import com.fana06.fanapos.ui.theme.tabular
 import com.fana06.fanapos.utils.Formatters
 import com.fana06.fanapos.view.route.DestinasiRiwayat
 import com.fana06.fanapos.viewmodel.PenyediaViewModel
@@ -52,6 +53,7 @@ fun HalamanRiwayat(
     viewModel: RiwayatViewModel = viewModel(factory = PenyediaViewModel.Factory)
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val spacing = FanaTheme.spacing
 
     LaunchedEffect(Unit) {
         viewModel.loadRiwayat()
@@ -59,6 +61,7 @@ fun HalamanRiwayat(
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             FanaPosTopAppBar(
                 title = stringResource(DestinasiRiwayat.titleRes),
@@ -74,8 +77,8 @@ fun HalamanRiwayat(
                 .padding(innerPadding)
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.padding(horizontal = spacing.md, vertical = spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
                 SearchBarField(
                     query = viewModel.searchQuery,
@@ -83,7 +86,7 @@ fun HalamanRiwayat(
                     placeholder = "Cari nomor nota atau cara bayar..."
                 )
 
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     item {
                         FilterChip(
                             selected = viewModel.selectedStatus == null,
@@ -108,28 +111,32 @@ fun HalamanRiwayat(
                 }
             }
 
-            when (val status = viewModel.statusUiRiwayat) {
-                is StatusUiRiwayat.Loading -> LoadingScreen()
-                is StatusUiRiwayat.Error -> ErrorScreen(pesan = status.pesan, retryAction = viewModel::loadRiwayat)
-                is StatusUiRiwayat.Success -> {
-                    if (status.transaksi.isEmpty()) {
-                        EmptyStateBox(
-                            title = "Belum ada nota penjualan",
-                            subtitle = "Transaksi yang selesai di menu Kasir akan tampil di sini",
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
-                    } else {
-                        LazyColumn(
-                            contentPadding = PaddingValues(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            items(status.transaksi, key = { it.idTransaksi }) { trx ->
-                                ItemNotaPenjualan(
-                                    transaksi = trx,
-                                    onClick = { navigateToDetailTransaksi(trx.idTransaksi) }
+            Box(modifier = Modifier.weight(1f)) {
+                FanaStateTransition(targetState = viewModel.statusUiRiwayat) { status ->
+                    when (status) {
+                        is StatusUiRiwayat.Loading -> LoadingScreen()
+                        is StatusUiRiwayat.Error -> ErrorScreen(pesan = status.pesan, retryAction = viewModel::loadRiwayat)
+                        is StatusUiRiwayat.Success -> {
+                            if (status.transaksi.isEmpty()) {
+                                EmptyStateBox(
+                                    title = "Belum ada nota penjualan",
+                                    subtitle = "Transaksi yang selesai di menu Kasir akan tampil di sini",
+                                    modifier = Modifier.padding(horizontal = spacing.md)
                                 )
+                            } else {
+                                LazyColumn(
+                                    contentPadding = PaddingValues(horizontal = spacing.md, vertical = spacing.xs),
+                                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                                ) {
+                                    items(status.transaksi, key = { it.idTransaksi }) { trx ->
+                                        ItemNotaPenjualan(
+                                            transaksi = trx,
+                                            onClick = { navigateToDetailTransaksi(trx.idTransaksi) }
+                                        )
+                                    }
+                                    item { Spacer(modifier = Modifier.height(spacing.md)) }
+                                }
                             }
-                            item { Spacer(modifier = Modifier.height(24.dp)) }
                         }
                     }
                 }
@@ -143,19 +150,26 @@ private fun ItemNotaPenjualan(
     transaksi: DataTransaksi,
     onClick: () -> Unit
 ) {
+    val semantic = FanaTheme.colors
+    val spacing = FanaTheme.spacing
+    val interactionSource = remember { MutableInteractionSource() }
     val isBatal = transaksi.status == "dibatalkan"
-    val badgeBg = if (isBatal) RoseContainer else SuccessContainer
-    val badgeColor = if (isBatal) RoseError else SuccessGreen
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
+            .pressScale(interactionSource)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick
+            ),
+        shape = RoundedCornerShape(spacing.cardRadius),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        border = BorderStroke(1.dp, semantic.outlineSubtle),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(spacing.md)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -167,15 +181,10 @@ private fun ItemNotaPenjualan(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
-                Surface(color = badgeBg, shape = RoundedCornerShape(8.dp)) {
-                    Text(
-                        text = if (isBatal) "Dibatalkan" else "Selesai",
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = badgeColor
-                    )
-                }
+                StatusBadge(
+                    text = if (isBatal) "Dibatalkan" else "Selesai",
+                    tone = if (isBatal) StatusTone.DANGER else StatusTone.SUCCESS
+                )
             }
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -198,7 +207,7 @@ private fun ItemNotaPenjualan(
                 }
                 Text(
                     text = Formatters.formatRupiah(transaksi.totalHarga),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.tabular(),
                     fontWeight = FontWeight.Bold
                 )
             }

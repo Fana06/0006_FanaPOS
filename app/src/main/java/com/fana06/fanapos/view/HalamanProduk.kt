@@ -1,7 +1,9 @@
 package com.fana06.fanapos.view
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,15 +23,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Inventory
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -40,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -48,10 +48,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.fana06.fanapos.R
 import com.fana06.fanapos.modeldata.DataProduk
-import com.fana06.fanapos.ui.theme.AmberAccent
-import com.fana06.fanapos.ui.theme.AmberContainer
-import com.fana06.fanapos.ui.theme.RoseContainer
-import com.fana06.fanapos.ui.theme.RoseError
+import com.fana06.fanapos.ui.theme.FanaTheme
+import com.fana06.fanapos.ui.theme.tabular
 import com.fana06.fanapos.utils.Formatters
 import com.fana06.fanapos.view.route.DestinasiProduk
 import com.fana06.fanapos.viewmodel.PenyediaViewModel
@@ -70,6 +68,7 @@ fun HalamanProduk(
     viewModel: ProdukViewModel = viewModel(factory = PenyediaViewModel.Factory)
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val spacing = FanaTheme.spacing
 
     LaunchedEffect(Unit) {
         viewModel.loadProduk()
@@ -77,6 +76,7 @@ fun HalamanProduk(
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             FanaPosTopAppBar(
                 title = stringResource(DestinasiProduk.titleRes),
@@ -85,17 +85,27 @@ fun HalamanProduk(
                 scrollBehavior = scrollBehavior
             )
         },
-        floatingActionButton = {
+        bottomBar = {
             if (isOwner) {
-                FloatingActionButton(
-                    onClick = navigateToEntryProduk,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.padding(dimensionResource(R.dimen.padding_large))
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = stringResource(R.string.title_entry_produk)
-                    )
+                val addInteraction = remember { MutableInteractionSource() }
+                ThumbZoneBottomBar {
+                    Button(
+                        onClick = navigateToEntryProduk,
+                        interactionSource = addInteraction,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(spacing.primaryButtonHeight)
+                            .pressScale(addInteraction),
+                        shape = RoundedCornerShape(spacing.pillRadius)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null)
+                        Spacer(modifier = Modifier.width(spacing.xs))
+                        Text(
+                            text = stringResource(R.string.title_entry_produk),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }
@@ -106,8 +116,8 @@ fun HalamanProduk(
                 .padding(innerPadding)
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.padding_medium), vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.padding(horizontal = spacing.md, vertical = spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
                 SearchBarField(
                     query = viewModel.searchQuery,
@@ -117,8 +127,8 @@ fun HalamanProduk(
             }
 
             LazyRow(
-                contentPadding = PaddingValues(horizontal = dimensionResource(R.dimen.padding_medium)),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                contentPadding = PaddingValues(horizontal = spacing.md),
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
                 item {
                     FilterChip(
@@ -149,24 +159,28 @@ fun HalamanProduk(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(spacing.xs))
 
-            when (val status = viewModel.statusUiProduk) {
-                is StatusUiProduk.Loading -> LoadingScreen()
-                is StatusUiProduk.Error -> ErrorScreen(pesan = status.pesan, retryAction = viewModel::loadProduk)
-                is StatusUiProduk.Success -> {
-                    if (status.daftarProduk.isEmpty()) {
-                        EmptyStateBox(
-                            title = "Belum ada data barang",
-                            subtitle = if (isOwner) "Ketuk tombol + di kanan bawah untuk menambah barang baru" else "Belum ada barang tersedia",
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
-                    } else {
-                        DaftarProduk(
-                            itemProduk = status.daftarProduk,
-                            onProdukClick = { navigateToDetailProduk(it.idProduk) },
-                            modifier = Modifier.fillMaxSize()
-                        )
+            Box(modifier = Modifier.weight(1f)) {
+                FanaStateTransition(targetState = viewModel.statusUiProduk) { status ->
+                    when (status) {
+                        is StatusUiProduk.Loading -> LoadingScreen()
+                        is StatusUiProduk.Error -> ErrorScreen(pesan = status.pesan, retryAction = viewModel::loadProduk)
+                        is StatusUiProduk.Success -> {
+                            if (status.daftarProduk.isEmpty()) {
+                                EmptyStateBox(
+                                    title = "Belum ada data barang",
+                                    subtitle = if (isOwner) "Ketuk tombol 'Tambah Barang Baru' di bawah untuk menambahkan produk" else "Belum ada barang tersedia",
+                                    modifier = Modifier.padding(horizontal = spacing.md)
+                                )
+                            } else {
+                                DaftarProduk(
+                                    itemProduk = status.daftarProduk,
+                                    onProdukClick = { navigateToDetailProduk(it.idProduk) },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -180,17 +194,17 @@ private fun DaftarProduk(
     onProdukClick: (DataProduk) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val spacing = FanaTheme.spacing
     LazyColumn(
         modifier = modifier,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        contentPadding = PaddingValues(horizontal = spacing.md, vertical = spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(spacing.sm)
     ) {
         items(items = itemProduk, key = { it.idProduk }) { produk ->
             ItemProdukCard(
                 produk = produk,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onProdukClick(produk) }
+                onClick = { onProdukClick(produk) },
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }
@@ -199,29 +213,46 @@ private fun DaftarProduk(
 @Composable
 private fun ItemProdukCard(
     produk: DataProduk,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val imageFile = remember(produk.gambarPath) {
         produk.gambarPath?.let { File(it) }?.takeIf { it.exists() }
     }
+    val interactionSource = remember { MutableInteractionSource() }
+    val spacing = FanaTheme.spacing
+    val semantic = FanaTheme.colors
+
+    val (stockText, stockTone) = when {
+        produk.stok <= 0 -> "Stok Habis (0 ${produk.satuan})" to StatusTone.DANGER
+        produk.stok <= 5 -> "Hampir Habis: ${produk.stok} ${produk.satuan}" to StatusTone.WARNING
+        else -> "Stok: ${produk.stok} ${produk.satuan}" to StatusTone.SUCCESS
+    }
 
     Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
+        modifier = modifier
+            .pressScale(interactionSource)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick
+            ),
+        shape = RoundedCornerShape(spacing.cardRadius),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        border = BorderStroke(1.dp, semantic.outlineSubtle),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(spacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
                     .size(64.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .clip(RoundedCornerShape(spacing.pillRadius))
+                    .background(semantic.surfaceSubtle),
                 contentAlignment = Alignment.Center
             ) {
                 if (imageFile != null) {
@@ -241,46 +272,25 @@ private fun ItemProdukCard(
                 }
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(spacing.sm))
 
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
                 Text(produk.namaProduk, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text(
                     text = "${produk.namaKategori} • ${produk.kodeProduk}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = Formatters.formatRupiah(produk.harga),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.titleMedium.tabular(),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                Surface(
-                    color = when {
-                        produk.stok <= 0 -> RoseContainer
-                        produk.stok <= 5 -> AmberContainer
-                        else -> MaterialTheme.colorScheme.primaryContainer
-                    },
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text(
-                        text = when {
-                            produk.stok <= 0 -> "Stok Habis (0 ${produk.satuan})"
-                            produk.stok <= 5 -> "Hampir Habis: ${produk.stok} ${produk.satuan}"
-                            else -> "Stok: ${produk.stok} ${produk.satuan}"
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = when {
-                            produk.stok <= 0 -> RoseError
-                            produk.stok <= 5 -> AmberAccent
-                            else -> MaterialTheme.colorScheme.onPrimaryContainer
-                        },
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
+                StatusBadge(text = stockText, tone = stockTone)
             }
         }
     }

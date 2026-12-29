@@ -1,7 +1,11 @@
 package com.fana06.fanapos.view
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -10,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -18,16 +23,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -40,7 +44,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -48,11 +51,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fana06.fanapos.R
 import com.fana06.fanapos.modeldata.DataCatatanKeuangan
 import com.fana06.fanapos.modeldata.DataMetaKeuangan
-import com.fana06.fanapos.ui.theme.RoseContainer
-import com.fana06.fanapos.ui.theme.RoseError
-import com.fana06.fanapos.ui.theme.SuccessContainer
-import com.fana06.fanapos.ui.theme.SuccessGreen
-import com.fana06.fanapos.ui.theme.TealSecondary
+import com.fana06.fanapos.ui.theme.FanaTheme
+import com.fana06.fanapos.ui.theme.tabular
 import com.fana06.fanapos.utils.Formatters
 import com.fana06.fanapos.view.route.DestinasiKeuangan
 import com.fana06.fanapos.viewmodel.KeuanganViewModel
@@ -71,6 +71,7 @@ fun HalamanKeuangan(
 ) {
     val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val spacing = FanaTheme.spacing
     var deleteTarget by remember { mutableStateOf<DataCatatanKeuangan?>(null) }
 
     LaunchedEffect(Unit) {
@@ -86,6 +87,7 @@ fun HalamanKeuangan(
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             FanaPosTopAppBar(
                 title = stringResource(DestinasiKeuangan.titleRes),
@@ -94,14 +96,23 @@ fun HalamanKeuangan(
                 scrollBehavior = scrollBehavior
             )
         },
-        floatingActionButton = {
+        bottomBar = {
             if (isOwner) {
-                FloatingActionButton(
-                    onClick = navigateToEntryKeuangan,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.padding(dimensionResource(R.dimen.padding_large))
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "Catat Uang Baru")
+                val addInteraction = remember { MutableInteractionSource() }
+                ThumbZoneBottomBar {
+                    Button(
+                        onClick = navigateToEntryKeuangan,
+                        interactionSource = addInteraction,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(spacing.primaryButtonHeight)
+                            .pressScale(addInteraction),
+                        shape = RoundedCornerShape(spacing.pillRadius)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null)
+                        Spacer(modifier = Modifier.width(spacing.xs))
+                        Text("Catat Uang Baru", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
@@ -112,8 +123,8 @@ fun HalamanKeuangan(
                 .padding(innerPadding)
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.padding(horizontal = spacing.md, vertical = spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
                 SearchBarField(
                     query = viewModel.searchQuery,
@@ -121,7 +132,7 @@ fun HalamanKeuangan(
                     placeholder = "Cari keterangan catatan uang..."
                 )
 
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     item {
                         FilterChip(
                             selected = viewModel.selectedJenis == null,
@@ -145,42 +156,46 @@ fun HalamanKeuangan(
                     }
                 }
 
-                viewModel.pesanError?.let {
-                    ErrorBanner(message = it, onDismiss = viewModel::clearPesan)
+                AnimatedVisibility(visible = viewModel.pesanError != null) {
+                    viewModel.pesanError?.let {
+                        ErrorBanner(message = it, onDismiss = viewModel::clearPesan)
+                    }
                 }
             }
 
-            when (val status = viewModel.statusUiKeuangan) {
-                is StatusUiKeuangan.Loading -> LoadingScreen()
-                is StatusUiKeuangan.Error -> ErrorScreen(pesan = status.pesan, retryAction = viewModel::loadKeuangan)
-                is StatusUiKeuangan.Success -> {
-                    LazyColumn(
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        item {
-                            RingkasanSaldoCard(meta = status.daftar.meta)
-                        }
+            Box(modifier = Modifier.weight(1f)) {
+                FanaStateTransition(targetState = viewModel.statusUiKeuangan) { status ->
+                    when (status) {
+                        is StatusUiKeuangan.Loading -> LoadingScreen()
+                        is StatusUiKeuangan.Error -> ErrorScreen(pesan = status.pesan, retryAction = viewModel::loadKeuangan)
+                        is StatusUiKeuangan.Success -> {
+                            LazyColumn(
+                                contentPadding = PaddingValues(horizontal = spacing.md, vertical = spacing.xs),
+                                verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                            ) {
+                                item {
+                                    RingkasanSaldoCard(meta = status.daftar.meta)
+                                }
 
-                        if (status.daftar.records.isEmpty()) {
-                            item {
-                                EmptyStateBox(
-                                    title = "Belum ada catatan uang",
-                                    subtitle = if (isOwner) "Ketuk tombol + di kanan bawah untuk mencatat uang masuk atau keluar" else "Belum ada catatan keuangan"
-                                )
-                            }
-                        } else {
-                            items(status.daftar.records, key = { it.idCatatan }) { catatan ->
-                                ItemCatatanKeuangan(
-                                    catatan = catatan,
-                                    isOwner = isOwner,
-                                    onEdit = { navigateToEditKeuangan(catatan.idCatatan) },
-                                    onDelete = { deleteTarget = catatan }
-                                )
+                                if (status.daftar.records.isEmpty()) {
+                                    item {
+                                        EmptyStateBox(
+                                            title = "Belum ada catatan uang",
+                                            subtitle = if (isOwner) "Ketuk tombol 'Catat Uang Baru' di bawah untuk mencatat pemasukan atau pengeluaran" else "Belum ada catatan keuangan"
+                                        )
+                                    }
+                                } else {
+                                    items(status.daftar.records, key = { it.idCatatan }) { catatan ->
+                                        ItemCatatanKeuangan(
+                                            catatan = catatan,
+                                            isOwner = isOwner,
+                                            onEdit = { navigateToEditKeuangan(catatan.idCatatan) },
+                                            onDelete = { deleteTarget = catatan }
+                                        )
+                                    }
+                                }
                             }
                         }
-
-                        item { Spacer(modifier = Modifier.height(72.dp)) }
                     }
                 }
             }
@@ -202,21 +217,31 @@ fun HalamanKeuangan(
 
 @Composable
 private fun RingkasanSaldoCard(meta: DataMetaKeuangan) {
+    val semantic = FanaTheme.colors
+    val spacing = FanaTheme.spacing
+
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(spacing.cardRadius),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        border = BorderStroke(1.dp, semantic.outlineSubtle),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.xs)
         ) {
             Text(
-                text = "Ringkasan Kas Usaha",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold
+                text = "Saldo Bersih Kas Usaha",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Text(
+                text = Formatters.formatRupiah(meta.saldoBersih),
+                style = MaterialTheme.typography.headlineLarge,
+                color = if (meta.saldoBersih >= 0) semantic.success else semantic.danger
+            )
+            HorizontalDivider(color = semantic.outlineSubtle)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -225,34 +250,20 @@ private fun RingkasanSaldoCard(meta: DataMetaKeuangan) {
                     Text("Total Uang Masuk", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
                         Formatters.formatRupiah(meta.totalPemasukan),
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleSmall.tabular(),
                         fontWeight = FontWeight.Bold,
-                        color = SuccessGreen
+                        color = semantic.success
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text("Total Uang Keluar", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
                         Formatters.formatRupiah(meta.totalPengeluaran),
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleSmall.tabular(),
                         fontWeight = FontWeight.Bold,
-                        color = RoseError
+                        color = semantic.danger
                     )
                 }
-            }
-            HorizontalDivider()
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Saldo Bersih", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                Text(
-                    Formatters.formatRupiah(meta.saldoBersih),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = if (meta.saldoBersih >= 0) SuccessGreen else RoseError
-                )
             }
         }
     }
@@ -265,32 +276,29 @@ private fun ItemCatatanKeuangan(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val semantic = FanaTheme.colors
+    val spacing = FanaTheme.spacing
     val isPemasukan = catatan.jenis == "pemasukan"
     val jenisLabel = if (isPemasukan) "Uang Masuk" else "Uang Keluar"
-    val badgeBg = if (isPemasukan) SuccessContainer else RoseContainer
-    val badgeColor = if (isPemasukan) SuccessGreen else RoseError
+    val amountColor = if (isPemasukan) semantic.success else semantic.danger
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(spacing.cardRadius),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        border = BorderStroke(1.dp, semantic.outlineSubtle),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(spacing.md)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(color = badgeBg, shape = RoundedCornerShape(8.dp)) {
-                    Text(
-                        text = jenisLabel,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = badgeColor
-                    )
-                }
+                StatusBadge(
+                    text = jenisLabel,
+                    tone = if (isPemasukan) StatusTone.SUCCESS else StatusTone.DANGER
+                )
                 Text(
                     text = Formatters.formatDateTime(catatan.tanggal),
                     style = MaterialTheme.typography.bodySmall,
@@ -298,7 +306,7 @@ private fun ItemCatatanKeuangan(
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(spacing.xs))
             Text(
                 text = catatan.keterangan,
                 style = MaterialTheme.typography.titleSmall,
@@ -311,32 +319,32 @@ private fun ItemCatatanKeuangan(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = (if (isPemasukan) "+ " else "- ") + Formatters.formatRupiah(catatan.jumlah),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.tabular(),
                 fontWeight = FontWeight.Bold,
-                color = badgeColor
+                color = amountColor
             )
 
             if (isOwner && catatan.idTransaksi == null) {
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(spacing.sm))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
                     ActionChipButton(
                         text = stringResource(R.string.btn_ubah),
                         icon = Icons.Default.Edit,
                         onClick = onEdit,
-                        tint = TealSecondary,
+                        tint = semantic.info,
                         modifier = Modifier.weight(1f)
                     )
                     ActionChipButton(
                         text = stringResource(R.string.btn_hapus),
                         icon = Icons.Default.Delete,
                         onClick = onDelete,
-                        tint = RoseError,
+                        tint = semantic.danger,
                         modifier = Modifier.weight(1f)
                     )
                 }
