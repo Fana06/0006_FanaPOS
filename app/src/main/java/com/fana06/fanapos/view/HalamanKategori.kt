@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -164,74 +165,87 @@ fun HalamanKategori(
                                             shape = RoundedCornerShape(spacing.cardRadius),
                                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                                             border = BorderStroke(1.dp, semantic.outlineSubtle),
-                                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                                         ) {
-                                            Column(
+                                            Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .padding(spacing.md),
-                                                verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                                                verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(40.dp)
-                                                            .background(
-                                                                MaterialTheme.colorScheme.primaryContainer,
-                                                                RoundedCornerShape(10.dp)
-                                                            ),
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        Icon(
-                                                            Icons.Default.Category,
-                                                            contentDescription = null,
-                                                            tint = MaterialTheme.colorScheme.primary
-                                                        )
-                                                    }
-                                                    Spacer(modifier = Modifier.width(spacing.sm))
-                                                    Column(modifier = Modifier.weight(1f)) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(40.dp)
+                                                        .background(
+                                                            MaterialTheme.colorScheme.primaryContainer,
+                                                            RoundedCornerShape(12.dp)
+                                                        ),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        Icons.Default.Category,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                }
+                                                Spacer(modifier = Modifier.width(spacing.sm))
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        kat.namaKategori,
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                    if (!kat.deskripsi.isNullOrBlank()) {
                                                         Text(
-                                                            kat.namaKategori,
-                                                            style = MaterialTheme.typography.titleSmall,
-                                                            fontWeight = FontWeight.Bold
+                                                            kat.deskripsi,
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
                                                         )
-                                                        if (!kat.deskripsi.isNullOrBlank()) {
-                                                            Text(
-                                                                kat.deskripsi,
-                                                                style = MaterialTheme.typography.bodySmall,
-                                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                            )
-                                                        }
                                                     }
+                                                    Spacer(modifier = Modifier.height(4.dp))
                                                     StatusBadge(
                                                         text = "${kat.jumlahProduk} barang",
                                                         tone = if (kat.jumlahProduk > 0) StatusTone.INFO else StatusTone.NEUTRAL
                                                     )
                                                 }
                                                 if (isOwner) {
-                                                    Row(
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        horizontalArrangement = Arrangement.spacedBy(spacing.xs)
-                                                    ) {
-                                                        ActionChipButton(
-                                                            text = stringResource(R.string.btn_ubah),
-                                                            icon = Icons.Default.Edit,
+                                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                        Surface(
                                                             onClick = {
                                                                 editingId = kat.idKategori
                                                                 viewModel.clearPesan()
                                                                 viewModel.updateUiState(kat.toDetailKategori())
                                                                 showFormDialog = true
                                                             },
-                                                            tint = semantic.info,
-                                                            modifier = Modifier.weight(1f)
-                                                        )
-                                                        ActionChipButton(
-                                                            text = stringResource(R.string.btn_hapus),
-                                                            icon = Icons.Default.Delete,
+                                                            shape = RoundedCornerShape(10.dp),
+                                                            color = semantic.infoContainer,
+                                                            modifier = Modifier.size(40.dp)
+                                                        ) {
+                                                            Box(contentAlignment = Alignment.Center) {
+                                                                Icon(
+                                                                    Icons.Default.Edit,
+                                                                    contentDescription = stringResource(R.string.btn_ubah),
+                                                                    tint = semantic.info,
+                                                                    modifier = Modifier.size(18.dp)
+                                                                )
+                                                            }
+                                                        }
+                                                        Surface(
                                                             onClick = { deleteTarget = kat },
-                                                            tint = semantic.danger,
-                                                            modifier = Modifier.weight(1f)
-                                                        )
+                                                            shape = RoundedCornerShape(10.dp),
+                                                            color = semantic.dangerContainer,
+                                                            modifier = Modifier.size(40.dp)
+                                                        ) {
+                                                            Box(contentAlignment = Alignment.Center) {
+                                                                Icon(
+                                                                    Icons.Default.Delete,
+                                                                    contentDescription = stringResource(R.string.btn_hapus),
+                                                                    tint = semantic.danger,
+                                                                    modifier = Modifier.size(18.dp)
+                                                                )
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }

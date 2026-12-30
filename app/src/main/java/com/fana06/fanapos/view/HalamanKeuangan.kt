@@ -3,6 +3,7 @@ package com.fana06.fanapos.view
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -219,28 +222,62 @@ fun HalamanKeuangan(
 private fun RingkasanSaldoCard(meta: DataMetaKeuangan) {
     val semantic = FanaTheme.colors
     val spacing = FanaTheme.spacing
+    val totalArus = (meta.totalPemasukan + meta.totalPengeluaran).coerceAtLeast(1.0)
+    val rasioMasuk = (meta.totalPemasukan / totalArus).toFloat().coerceIn(0f, 1f)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(spacing.cardRadius),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, semantic.outlineSubtle),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier.padding(spacing.md),
             verticalArrangement = Arrangement.spacedBy(spacing.xs)
         ) {
-            Text(
-                text = "Saldo Bersih Kas Usaha",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Saldo Bersih Kas Usaha",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                StatusBadge(
+                    text = if (meta.saldoBersih >= 0) "Kas Sehat" else "Defisit",
+                    tone = if (meta.saldoBersih >= 0) StatusTone.SUCCESS else StatusTone.DANGER
+                )
+            }
             Text(
                 text = Formatters.formatRupiah(meta.saldoBersih),
-                style = MaterialTheme.typography.headlineLarge,
+                style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.Bold,
                 color = if (meta.saldoBersih >= 0) semantic.success else semantic.danger
             )
+
+            // Visual Cashflow Proportion Bar
+            if (meta.totalPemasukan > 0 || meta.totalPengeluaran > 0) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(semantic.dangerContainer)
+                ) {
+                    if (rasioMasuk > 0f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(rasioMasuk)
+                                .background(semantic.success)
+                        )
+                    }
+                }
+            }
+
             HorizontalDivider(color = semantic.outlineSubtle)
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -287,7 +324,7 @@ private fun ItemCatatanKeuangan(
         shape = RoundedCornerShape(spacing.cardRadius),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, semantic.outlineSubtle),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(modifier = Modifier.padding(spacing.md)) {
             Row(

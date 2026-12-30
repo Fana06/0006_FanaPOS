@@ -167,7 +167,7 @@ private fun ItemNotaPenjualan(
         shape = RoundedCornerShape(spacing.cardRadius),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, semantic.outlineSubtle),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(modifier = Modifier.padding(spacing.md)) {
             Row(

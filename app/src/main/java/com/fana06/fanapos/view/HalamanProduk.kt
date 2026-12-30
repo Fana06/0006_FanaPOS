@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Inventory
 import androidx.compose.material3.Button
@@ -195,11 +196,25 @@ private fun DaftarProduk(
     modifier: Modifier = Modifier
 ) {
     val spacing = FanaTheme.spacing
+    val lowStockCount = itemProduk.count { it.stok <= 5 }
+
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(horizontal = spacing.md, vertical = spacing.xs),
         verticalArrangement = Arrangement.spacedBy(spacing.sm)
     ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+            ) {
+                StatusBadge(text = "${itemProduk.size} barang", tone = StatusTone.INFO)
+                if (lowStockCount > 0) {
+                    StatusBadge(text = "$lowStockCount perlu restok", tone = StatusTone.WARNING)
+                }
+            }
+        }
+
         items(items = itemProduk, key = { it.idProduk }) { produk ->
             ItemProdukCard(
                 produk = produk,
@@ -240,7 +255,7 @@ private fun ItemProdukCard(
         shape = RoundedCornerShape(spacing.cardRadius),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, semantic.outlineSubtle),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
             modifier = Modifier
@@ -292,6 +307,12 @@ private fun ItemProdukCard(
                 )
                 StatusBadge(text = stockText, tone = stockTone)
             }
+
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

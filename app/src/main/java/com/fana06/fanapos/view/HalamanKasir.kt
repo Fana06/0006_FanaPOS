@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,8 +30,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Inventory
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.AlertDialog
@@ -43,6 +48,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -58,14 +64,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 import com.fana06.fanapos.R
 import com.fana06.fanapos.repositori.LocalFileStorage
 import com.fana06.fanapos.ui.theme.FanaTheme
@@ -75,6 +85,7 @@ import com.fana06.fanapos.view.route.DestinasiKasir
 import com.fana06.fanapos.viewmodel.KasirViewModel
 import com.fana06.fanapos.viewmodel.PenyediaViewModel
 import com.fana06.fanapos.viewmodel.StatusUiKasir
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -113,23 +124,37 @@ fun HalamanKasir(
                 exit = slideOutVertically { it } + fadeOut()
             ) {
                 val checkoutInteraction = remember { MutableInteractionSource() }
-                ThumbZoneBottomBar(containerColor = MaterialTheme.colorScheme.primaryContainer) {
+                ThumbZoneBottomBar(containerColor = MaterialTheme.colorScheme.surface) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs)
                     ) {
+                        IconButton(
+                            onClick = viewModel::kosongkanKeranjang,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.DeleteSweep,
+                                contentDescription = "Kosongkan keranjang",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "${viewModel.totalItem} barang dipilih",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
                             )
                             Text(
                                 text = Formatters.formatRupiah(viewModel.totalBelanja),
-                                style = MaterialTheme.typography.headlineMedium,
+                                style = MaterialTheme.typography.titleLarge.tabular(),
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         Button(
@@ -138,11 +163,12 @@ fun HalamanKasir(
                             modifier = Modifier
                                 .height(spacing.primaryButtonHeight)
                                 .pressScale(checkoutInteraction),
-                            shape = RoundedCornerShape(spacing.pillRadius)
+                            shape = RoundedCornerShape(spacing.pillRadius),
+                            contentPadding = PaddingValues(horizontal = 14.dp)
                         ) {
-                            Icon(Icons.Default.ShoppingCart, contentDescription = null)
-                            Spacer(modifier = Modifier.width(spacing.xs))
-                            Text("Bayar Sekarang", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            Icon(Icons.Default.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Bayar Sekarang", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                 }
@@ -158,11 +184,6 @@ fun HalamanKasir(
                 modifier = Modifier.padding(horizontal = spacing.md, vertical = spacing.xs),
                 verticalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
-                Text(
-                    text = "Ketuk tombol Tambah pada barang yang dibeli",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
                 SearchBarField(
                     query = viewModel.searchQuery,
                     onQueryChange = viewModel::onSearchChange,
@@ -226,6 +247,9 @@ fun HalamanKasir(
                                         val inCartQty = viewModel.keranjang
                                             .firstOrNull { it.produk.idProduk == produk.idProduk }
                                             ?.jumlah ?: 0
+                                        val imageFile = remember(produk.gambarPath) {
+                                            produk.gambarPath?.let { File(it) }?.takeIf { it.exists() }
+                                        }
                                         val stockTone = when {
                                             produk.stok <= 0 -> StatusTone.DANGER
                                             produk.stok <= 5 -> StatusTone.WARNING
@@ -238,37 +262,73 @@ fun HalamanKasir(
                                             border = BorderStroke(
                                                 width = if (inCartQty > 0) 1.5.dp else 1.dp,
                                                 color = if (inCartQty > 0) MaterialTheme.colorScheme.primary else semantic.outlineSubtle
-                                            )
+                                            ),
+                                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                                         ) {
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .padding(spacing.md)
+                                                    .padding(spacing.sm)
                                                     .animateContentSize(),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween
+                                                verticalAlignment = Alignment.CenterVertically
                                             ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(54.dp)
+                                                        .clip(RoundedCornerShape(spacing.pillRadius))
+                                                        .background(
+                                                            if (inCartQty > 0) MaterialTheme.colorScheme.primaryContainer
+                                                            else semantic.surfaceSubtle
+                                                        ),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    if (imageFile != null) {
+                                                        AsyncImage(
+                                                            model = imageFile,
+                                                            contentDescription = produk.namaProduk,
+                                                            contentScale = ContentScale.Crop,
+                                                            modifier = Modifier.fillMaxSize()
+                                                        )
+                                                    } else {
+                                                        Icon(
+                                                            Icons.Default.Inventory,
+                                                            contentDescription = null,
+                                                            tint = if (inCartQty > 0) MaterialTheme.colorScheme.primary
+                                                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            modifier = Modifier.size(24.dp)
+                                                        )
+                                                    }
+                                                }
+
+                                                Spacer(modifier = Modifier.width(spacing.sm))
+
                                                 Column(
                                                     modifier = Modifier.weight(1f),
-                                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                    verticalArrangement = Arrangement.spacedBy(3.dp)
                                                 ) {
                                                     Text(
                                                         produk.namaProduk,
                                                         style = MaterialTheme.typography.titleSmall,
-                                                        fontWeight = FontWeight.Bold
+                                                        fontWeight = FontWeight.Bold,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
                                                     )
                                                     Text(
                                                         text = "${Formatters.formatRupiah(produk.harga)} / ${produk.satuan}",
-                                                        style = MaterialTheme.typography.titleMedium.tabular(),
+                                                        style = MaterialTheme.typography.titleSmall.tabular(),
                                                         color = MaterialTheme.colorScheme.primary,
-                                                        fontWeight = FontWeight.Bold
+                                                        fontWeight = FontWeight.Bold,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
                                                     )
                                                     StatusBadge(
-                                                        text = if (produk.stok > 0) "Sisa stok: ${produk.stok} ${produk.satuan}" else "Stok Habis",
+                                                        text = if (produk.stok > 0) "Stok: ${produk.stok} ${produk.satuan}" else "Stok Habis",
                                                         tone = stockTone
                                                     )
                                                 }
-                                                Spacer(modifier = Modifier.width(spacing.sm))
+
+                                                Spacer(modifier = Modifier.width(spacing.xs))
+
                                                 if (inCartQty > 0) {
                                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                                         FilledTonalIconButton(
@@ -276,7 +336,7 @@ fun HalamanKasir(
                                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                                 viewModel.ubahJumlahKeranjang(produk.idProduk, -1)
                                                             },
-                                                            modifier = Modifier.size(spacing.minTouchTarget)
+                                                            modifier = Modifier.size(44.dp)
                                                         ) {
                                                             Icon(Icons.Default.Remove, contentDescription = "Kurangi")
                                                         }
@@ -284,14 +344,14 @@ fun HalamanKasir(
                                                             text = inCartQty.toString(),
                                                             style = MaterialTheme.typography.titleLarge.tabular(),
                                                             fontWeight = FontWeight.Bold,
-                                                            modifier = Modifier.padding(horizontal = spacing.sm)
+                                                            modifier = Modifier.padding(horizontal = spacing.xs)
                                                         )
                                                         FilledTonalIconButton(
                                                             onClick = {
                                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                                 viewModel.ubahJumlahKeranjang(produk.idProduk, 1)
                                                             },
-                                                            modifier = Modifier.size(spacing.minTouchTarget)
+                                                            modifier = Modifier.size(44.dp)
                                                         ) {
                                                             Icon(Icons.Default.Add, contentDescription = "Tambah")
                                                         }
@@ -305,12 +365,13 @@ fun HalamanKasir(
                                                         },
                                                         enabled = produk.stok > 0,
                                                         interactionSource = addInteraction,
+                                                        contentPadding = PaddingValues(horizontal = 12.dp),
                                                         modifier = Modifier
                                                             .height(spacing.minTouchTarget)
                                                             .pressScale(addInteraction),
                                                         shape = RoundedCornerShape(spacing.pillRadius)
                                                     ) {
-                                                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+                                                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                                         Spacer(modifier = Modifier.width(4.dp))
                                                         Text(if (produk.stok > 0) "Tambah" else "Habis")
                                                     }
@@ -389,10 +450,15 @@ fun HalamanKasir(
                     }
                     Text("Pilih Cara Bayar:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                        listOf("Tunai", "QRIS", "Transfer").forEach { metode ->
+                        listOf(
+                            "Tunai" to Icons.Default.Payments,
+                            "QRIS" to Icons.Default.QrCode2,
+                            "Transfer" to Icons.Default.AccountBalance
+                        ).forEach { (metode, icon) ->
                             FilterChip(
                                 selected = viewModel.metodeBayar == metode,
                                 onClick = { viewModel.onMetodeBayarChange(metode) },
+                                leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
                                 label = { Text(metode) }
                             )
                         }
@@ -400,7 +466,12 @@ fun HalamanKasir(
                     OutlinedTextField(
                         value = viewModel.jumlahBayarText,
                         onValueChange = viewModel::onJumlahBayarChange,
-                        label = { Text("Uang Diterima (Rp)") },
+                        label = {
+                            Text(
+                                if (viewModel.metodeBayar == "Tunai") "Uang Diterima (Rp)"
+                                else "Nominal Bayar (Opsional)"
+                            )
+                        },
                         isError = bayarKurang,
                         supportingText = if (bayarKurang) {
                             { Text("Uang diterima kurang dari total belanja") }
