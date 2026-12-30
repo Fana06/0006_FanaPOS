@@ -89,17 +89,21 @@ Berikut adalah linimasa pengembangan proyek **0006_FanaPOS** yang direkonstruksi
 - **Sistem Desain, Spacing, Type Scale & Semantic Color** ( `7d2438d`, `a24cee4` ): Pembuatan token `FanaSpacing` grid 4dp/8dp (`Spacing.kt`), Type Scale dengan angka tabular (`Type.kt`), `FanaSemanticColors` (`Color.kt`), `StatusBadge`, `ThumbZoneBottomBar`, animasi `pressScale`, dan `FanaStateTransition`.
 - **Visual Hierarchy, Thumb Zone & Validasi Halaman Inti** ( `ce21e04`, `ab7940e` ): Penerapan Hero Card `Penjualan Hari Ini` & saldo kas, `ThumbZoneBottomBar` untuk aksi utama satu tangan, `imePadding()`, validasi form inline (`isError` & `supportingText`), serta umpan balik haptik di seluruh layar.
 - **Audit Validasi, Unit Test CRUD & Dokumentasi Progress** ( `57d3f51`, `05f3b82` ): Penambahan `ValidationAndCrudViewModelTest` (total 22 unit test lulus), pengujian CRUD & validasi langsung pada emulator, serta pembaruan linimasa progress di `README.md`.
-- **Konfigurasi Endpoint Lokal Tanpa Server Eksternal** ( `1debad7`, `c419e35` ): Penghapusan referensi server eksternal dan penyelarasan `BASE_URL`, `network_security_config.xml`, serta preset pengaturan server ke backend lokal (`10.0.2.2:3001` / `localhost:3001` via `adb reverse`).
+- **Konfigurasi Endpoint Lokal Tanpa Server Eksternal** ( `1debad7`, `c419e35`, `a4e64be` ): Penghapusan referensi server eksternal dan penyelarasan `BASE_URL`, `network_security_config.xml`, serta pembaruan dokumentasi setup lokal.
+
+📅 **30 Desember 2026 — Sistem Desain Visual, Font UX, Login Ringkas & Audit Toko Faza**
+- **Tipografi Plus Jakarta Sans & Komponen Modern** ( `8a48629` ): Penerapan font `Plus Jakarta Sans` (`res/font/`), penyesuaian skema warna emerald WCAG AA, dan penyeragaman kartu datar tanpa bayangan berlebih.
+- **Dashboard Kasir Modular Ramah Segala Usia** ( `4c7b788` ): Perombakan `HalamanHome` dengan zona ringkasan emerald, dock aksi kasir cepat, serta kartu modular (meter arus kas, meter stok, grafik mini 4 kolom, daftar restok & nota) dengan label jelas tanpa pertanyaan.
+- **Login Simpel Tanpa Alamat Server & Fallback Lokal Otomatis** ( `9ec923f` ): Penghapusan pengaturan server dari halaman depan Login serta penambahan `localFallbackInterceptor` (`localhost:3001` via `adb reverse` dengan fallback otomatis ke `10.0.2.2:3001`).
+- **Penyelarasan Seluruh Layar & Audit Akhir** ( `99dbd78` ): Penyeragaman tampilan datar di Kasir, Barang & Stok, Kelompok Barang, Catatan Uang, Daftar Nota, dan Laporan Usaha, diikuti pengujian CRUDS, RBAC, validasi, unit test, serta data dummy `Toko Faza`.
 
 ---
 
 ## Cara Menjalankan
 
-1. Jalankan backend `0006_API_FanaPOS` secara lokal di laptop (PostgreSQL lokal `localhost:5432/fanapos`, Express API di port `3001` via `npm start`).
-2. Buka folder `0006_FanaPOS` menggunakan Android Studio.
-3. Pada layar Login, tekan **Pengaturan Alamat Server** jika perlu memilih endpoint lokal:
-   - Emulator Android: `http://10.0.2.2:3001/api/` (default)
-   - HP fisik lewat kabel USB (`adb reverse tcp:3001 tcp:3001`): `http://localhost:3001/api/`
+1. Jalankan backend `0006_API_FanaPOS` secara lokal di laptop (`npm run db:seed` untuk mengisi data dummy **Toko Faza**, lalu `npm start` pada port `3001`).
+2. Untuk pengujian melalui HP fisik via kabel USB (atau emulator dengan forwarding lokal), jalankan `adb reverse tcp:3001 tcp:3001`; aplikasi akan memakai `http://localhost:3001/api/` dan otomatis beralih ke `http://10.0.2.2:3001/api/` pada emulator standar.
+3. Buka folder `0006_FanaPOS` menggunakan Android Studio lalu jalankan aplikasi atau masuk dengan akun dummy **Toko Faza** (`owner@fanapos.local` / `password123` atau `kasir@fanapos.local` / `password123`).
 4. Jalankan unit test dengan perintah:
    ```powershell
    .\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
