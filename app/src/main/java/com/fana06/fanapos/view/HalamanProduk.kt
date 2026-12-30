@@ -7,9 +7,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,6 +47,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
@@ -95,7 +99,7 @@ fun HalamanProduk(
                         interactionSource = addInteraction,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(spacing.primaryButtonHeight)
+                            .defaultMinSize(minHeight = spacing.primaryButtonHeight)
                             .pressScale(addInteraction),
                         shape = RoundedCornerShape(spacing.pillRadius)
                     ) {
@@ -104,7 +108,8 @@ fun HalamanProduk(
                         Text(
                             text = stringResource(R.string.title_entry_produk),
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2
                         )
                     }
                 }
@@ -138,14 +143,16 @@ fun HalamanProduk(
                             viewModel.onToggleStokMenipis(false)
                             viewModel.onSelectKategori(null)
                         },
-                        label = { Text("Semua") }
+                        label = { Text("Semua") },
+                        modifier = Modifier.defaultMinSize(minHeight = spacing.minTouchTarget)
                     )
                 }
                 item {
                     FilterChip(
                         selected = viewModel.stokMenipisSaja,
                         onClick = { viewModel.onToggleStokMenipis(!viewModel.stokMenipisSaja) },
-                        label = { Text("Hampir Habis") }
+                        label = { Text("Hampir Habis") },
+                        modifier = Modifier.defaultMinSize(minHeight = spacing.minTouchTarget)
                     )
                 }
                 items(viewModel.daftarKategori, key = { it.idKategori }) { kat ->
@@ -155,7 +162,8 @@ fun HalamanProduk(
                             val next = if (viewModel.selectedKategoriId == kat.idKategori) null else kat.idKategori
                             viewModel.onSelectKategori(next)
                         },
-                        label = { Text(kat.namaKategori) }
+                        label = { Text(kat.namaKategori) },
+                        modifier = Modifier.defaultMinSize(minHeight = spacing.minTouchTarget)
                     )
                 }
             }
@@ -165,13 +173,26 @@ fun HalamanProduk(
             Box(modifier = Modifier.weight(1f)) {
                 FanaStateTransition(targetState = viewModel.statusUiProduk) { status ->
                     when (status) {
-                        is StatusUiProduk.Loading -> LoadingScreen()
-                        is StatusUiProduk.Error -> ErrorScreen(pesan = status.pesan, retryAction = viewModel::loadProduk)
+                        is StatusUiProduk.Loading -> LoadingScreen(
+                            message = "Sedang memuat daftar barang toko..."
+                        )
+                        is StatusUiProduk.Error -> ErrorScreen(
+                            pesan = status.pesan,
+                            retryAction = viewModel::loadProduk,
+                            actionHint = "Periksa koneksi ke server toko, lalu ketuk Coba Lagi."
+                        )
                         is StatusUiProduk.Success -> {
                             if (status.daftarProduk.isEmpty()) {
+                                val isFiltered = viewModel.searchQuery.isNotBlank() ||
+                                    viewModel.stokMenipisSaja ||
+                                    viewModel.selectedKategoriId != null
                                 EmptyStateBox(
-                                    title = "Belum ada data barang",
-                                    subtitle = if (isOwner) "Ketuk tombol 'Tambah Barang Baru' di bawah untuk menambahkan produk" else "Belum ada barang tersedia",
+                                    title = if (isFiltered) "Barang tidak ditemukan" else "Belum ada data barang",
+                                    subtitle = when {
+                                        isFiltered -> "Ubah kata pencarian atau pilih filter Semua untuk menampilkan seluruh barang."
+                                        isOwner -> "Ketuk tombol 'Tambah Barang Baru' di bawah untuk memasukkan barang pertama Anda."
+                                        else -> "Minta pemilik toko menambahkan barang terlebih dahulu."
+                                    },
                                     modifier = Modifier.padding(horizontal = spacing.md)
                                 )
                             } else {
@@ -189,6 +210,7 @@ fun HalamanProduk(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DaftarProduk(
     itemProduk: List<DataProduk>,
@@ -204,9 +226,10 @@ private fun DaftarProduk(
         verticalArrangement = Arrangement.spacedBy(spacing.sm)
     ) {
         item {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xxs)
             ) {
                 StatusBadge(text = "${itemProduk.size} barang", tone = StatusTone.INFO)
                 if (lowStockCount > 0) {
@@ -293,11 +316,19 @@ private fun ItemProdukCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Text(produk.namaProduk, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    produk.namaProduk,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
                 Text(
                     text = "${produk.namaKategori} • ${produk.kodeProduk}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = Formatters.formatRupiah(produk.harga),

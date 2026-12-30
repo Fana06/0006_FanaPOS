@@ -5,9 +5,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -84,13 +85,14 @@ fun HalamanEntryKeuangan(
                     shape = RoundedCornerShape(spacing.pillRadius),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(spacing.primaryButtonHeight)
+                        .defaultMinSize(minHeight = spacing.primaryButtonHeight)
                         .pressScale(saveInteraction)
                 ) {
                     Text(
                         text = if (viewModel.isLoading) "Menyimpan..." else stringResource(R.string.btn_simpan),
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2
                     )
                 }
             }
@@ -130,7 +132,8 @@ fun EntryKeuanganBody(
         Card(
             shape = RoundedCornerShape(spacing.cardRadius),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, semantic.outlineSubtle)
+            border = BorderStroke(1.dp, semantic.outlineSubtle),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             FormCatatanKeuangan(
                 detailKeuangan = uiStateKeuangan.detailKeuangan,
@@ -143,6 +146,7 @@ fun EntryKeuanganBody(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FormCatatanKeuangan(
     detailKeuangan: DetailKeuangan,
@@ -166,18 +170,23 @@ fun FormCatatanKeuangan(
         verticalArrangement = Arrangement.spacedBy(spacing.sm)
     ) {
         Text("Jenis Catatan *", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(spacing.xxs)
+        ) {
             FilterChip(
                 selected = detailKeuangan.jenis == "pemasukan",
                 onClick = { onValueChange(detailKeuangan.copy(jenis = "pemasukan")) },
                 label = { Text("Uang Masuk") },
-                enabled = enabled
+                enabled = enabled,
+                modifier = Modifier.defaultMinSize(minHeight = spacing.minTouchTarget)
             )
             FilterChip(
                 selected = detailKeuangan.jenis == "pengeluaran",
                 onClick = { onValueChange(detailKeuangan.copy(jenis = "pengeluaran")) },
                 label = { Text("Uang Keluar") },
-                enabled = enabled
+                enabled = enabled,
+                modifier = Modifier.defaultMinSize(minHeight = spacing.minTouchTarget)
             )
         }
 
@@ -190,7 +199,7 @@ fun FormCatatanKeuangan(
             label = { Text("Nominal Uang (Rp) *") },
             placeholder = { Text("Contoh: 50000") },
             isError = jumlahErr,
-            supportingText = if (jumlahErr) { { Text("Masukkan nominal lebih dari 0") } } else null,
+            supportingText = if (jumlahErr) { { Text("Masukkan angka nominal lebih dari 0.") } } else null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             shape = RoundedCornerShape(spacing.pillRadius),
             modifier = Modifier.fillMaxWidth(),
@@ -207,7 +216,7 @@ fun FormCatatanKeuangan(
             label = { Text("Keterangan *") },
             placeholder = { Text("Contoh: Belanja plastik & bahan baku") },
             isError = keteranganErr,
-            supportingText = if (keteranganErr) { { Text("Keterangan wajib diisi") } } else null,
+            supportingText = if (keteranganErr) { { Text("Tulis keterangan singkat transaksi uang ini.") } } else null,
             shape = RoundedCornerShape(spacing.pillRadius),
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled,
@@ -221,9 +230,9 @@ fun FormCatatanKeuangan(
                 onValueChange(detailKeuangan.copy(tanggal = it))
             },
             label = { Text("Tanggal (YYYY-MM-DD)") },
-            placeholder = { Text("Contoh: 2026-12-29") },
+            placeholder = { Text("Contoh: 2026-12-30") },
             isError = tanggalErr,
-            supportingText = if (tanggalErr) { { Text("Format harus YYYY-MM-DD (misal 2026-12-29)") } } else null,
+            supportingText = if (tanggalErr) { { Text("Gunakan format YYYY-MM-DD, misal 2026-12-30.") } } else null,
             shape = RoundedCornerShape(spacing.pillRadius),
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled,

@@ -8,9 +8,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fana06.fanapos.modeldata.DataDetailTransaksi
@@ -97,39 +98,64 @@ fun HalamanDetailTransaksi(
                     Button(
                         onClick = {
                             LocalFileStorage.generateReceiptPdf(context, trx)
-                                .onSuccess { file -> LocalFileStorage.openPdf(context, file) }
+                                .onSuccess { file ->
+                                    LocalFileStorage.openPdf(context, file).onFailure {
+                                        Toast.makeText(
+                                            context,
+                                            "Pasang aplikasi pembaca PDF di HP Anda.",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                }
                                 .onFailure {
-                                    Toast.makeText(context, it.localizedMessage ?: "Gagal membuka nota PDF", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(
+                                        context,
+                                        it.localizedMessage ?: "Gagal membuka nota PDF. Coba lagi.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
                         },
                         interactionSource = pdfInteraction,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(spacing.primaryButtonHeight)
+                            .defaultMinSize(minHeight = spacing.primaryButtonHeight)
                             .pressScale(pdfInteraction),
                         shape = RoundedCornerShape(spacing.pillRadius)
                     ) {
                         Icon(Icons.Default.PictureAsPdf, contentDescription = null)
                         Spacer(modifier = Modifier.width(spacing.xs))
-                        Text("Buka & Cetak Nota PDF", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Buka & Cetak Nota PDF",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2
+                        )
                     }
 
                     OutlinedButton(
                         onClick = {
                             LocalFileStorage.generateReceiptPdf(context, trx)
-                                .onSuccess { file -> LocalFileStorage.sharePdf(context, file) }
+                                .onSuccess { file ->
+                                    LocalFileStorage.sharePdf(context, file).onFailure {
+                                        Toast.makeText(context, "Gagal membagikan nota PDF.", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
                                 .onFailure {
-                                    Toast.makeText(context, it.localizedMessage ?: "Gagal membagikan nota PDF", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(
+                                        context,
+                                        it.localizedMessage ?: "Gagal membagikan nota PDF. Coba lagi.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(spacing.minTouchTarget),
+                            .defaultMinSize(minHeight = spacing.minTouchTarget),
                         shape = RoundedCornerShape(spacing.pillRadius)
                     ) {
                         Icon(Icons.Default.Share, contentDescription = null)
                         Spacer(modifier = Modifier.width(spacing.xs))
-                        Text("Kirim / Bagikan Nota PDF", style = MaterialTheme.typography.labelLarge)
+                        Text("Kirim / Bagikan Nota PDF", style = MaterialTheme.typography.labelLarge, maxLines = 2)
                     }
 
                     if (isOwner) {
@@ -164,10 +190,13 @@ fun HalamanDetailTransaksi(
             modifier = Modifier.padding(innerPadding)
         ) { status ->
             when (status) {
-                is StatusUiDetailTransaksi.Loading -> LoadingScreen()
+                is StatusUiDetailTransaksi.Loading -> LoadingScreen(
+                    message = "Sedang memuat rincian nota..."
+                )
                 is StatusUiDetailTransaksi.Error -> ErrorScreen(
                     pesan = status.pesan,
-                    retryAction = viewModel::getDetail
+                    retryAction = viewModel::getDetail,
+                    actionHint = "Periksa koneksi ke server toko, lalu ketuk Coba Lagi."
                 )
                 is StatusUiDetailTransaksi.Success -> {
                     DetailTransaksiBody(
@@ -241,7 +270,7 @@ private fun DetailTransaksiBody(
             shape = RoundedCornerShape(spacing.cardRadius),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             border = BorderStroke(1.dp, semantic.outlineSubtle),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Column(
                 modifier = Modifier.padding(spacing.md),
@@ -256,8 +285,10 @@ private fun DetailTransaksiBody(
                         text = transaksi.kodeTransaksi,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f)
                     )
+                    Spacer(modifier = Modifier.width(spacing.xs))
                     StatusBadge(
                         text = if (isBatal) "Dibatalkan" else "Selesai",
                         tone = if (isBatal) StatusTone.DANGER else StatusTone.SUCCESS
@@ -276,7 +307,7 @@ private fun DetailTransaksiBody(
             shape = RoundedCornerShape(spacing.cardRadius),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             border = BorderStroke(1.dp, semantic.outlineSubtle),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Column(
                 modifier = Modifier.padding(spacing.md),
@@ -296,13 +327,19 @@ private fun DetailTransaksiBody(
                         verticalAlignment = Alignment.Top
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(item.namaProduk, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                item.namaProduk,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2
+                            )
                             Text(
                                 text = "${item.jumlah} ${item.satuan} × ${Formatters.formatRupiah(item.hargaSatuan)}",
                                 style = MaterialTheme.typography.bodySmall.tabular(),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        Spacer(modifier = Modifier.width(spacing.xs))
                         Text(
                             text = Formatters.formatRupiah(item.subtotal),
                             style = MaterialTheme.typography.bodyLarge.tabular(),
@@ -312,7 +349,11 @@ private fun DetailTransaksiBody(
                 }
 
                 HorizontalDivider(color = semantic.outlineSubtle)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text("Total Belanja", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
                         text = Formatters.formatRupiah(transaksi.totalHarga),
@@ -336,9 +377,21 @@ private fun DetailTransaksiBody(
 private fun InfoRowTransaksi(label: String, value: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyMedium.tabular(), fontWeight = FontWeight.Medium)
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(modifier = Modifier.width(FanaTheme.spacing.xs))
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyMedium.tabular(),
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.End
+        )
     }
 }

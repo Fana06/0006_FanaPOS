@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -49,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fana06.fanapos.R
@@ -110,13 +112,18 @@ fun HalamanKategori(
                         interactionSource = addInteraction,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(spacing.primaryButtonHeight)
+                            .defaultMinSize(minHeight = spacing.primaryButtonHeight)
                             .pressScale(addInteraction),
                         shape = RoundedCornerShape(spacing.pillRadius)
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null)
                         Spacer(modifier = Modifier.width(spacing.xs))
-                        Text("Tambah Kelompok", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Tambah Kelompok",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2
+                        )
                     }
                 }
             }
@@ -146,13 +153,24 @@ fun HalamanKategori(
             Box(modifier = Modifier.weight(1f)) {
                 FanaStateTransition(targetState = viewModel.statusUiKategori) { status ->
                     when (status) {
-                        is StatusUiKategori.Loading -> LoadingScreen()
-                        is StatusUiKategori.Error -> ErrorScreen(pesan = status.pesan, retryAction = viewModel::loadKategori)
+                        is StatusUiKategori.Loading -> LoadingScreen(
+                            message = "Sedang memuat daftar kelompok barang..."
+                        )
+                        is StatusUiKategori.Error -> ErrorScreen(
+                            pesan = status.pesan,
+                            retryAction = viewModel::loadKategori,
+                            actionHint = "Periksa koneksi ke server toko, lalu ketuk Coba Lagi."
+                        )
                         is StatusUiKategori.Success -> {
                             if (status.daftarKategori.isEmpty()) {
+                                val isFiltered = viewModel.searchQuery.isNotBlank()
                                 EmptyStateBox(
-                                    title = "Belum ada kelompok barang",
-                                    subtitle = if (isOwner) "Ketuk tombol 'Tambah Kelompok' di bawah (contoh: Makanan, Minuman)" else "Belum ada kategori",
+                                    title = if (isFiltered) "Kelompok tidak ditemukan" else "Belum ada kelompok barang",
+                                    subtitle = when {
+                                        isFiltered -> "Ubah kata pencarian atau hapus pencarian untuk melihat semua kelompok."
+                                        isOwner -> "Ketuk tombol 'Tambah Kelompok' di bawah (contoh: Makanan, Minuman)."
+                                        else -> "Minta pemilik toko menambahkan kelompok barang terlebih dahulu."
+                                    },
                                     modifier = Modifier.padding(horizontal = spacing.md)
                                 )
                             } else {
@@ -194,13 +212,17 @@ fun HalamanKategori(
                                                     Text(
                                                         kat.namaKategori,
                                                         style = MaterialTheme.typography.titleSmall,
-                                                        fontWeight = FontWeight.Bold
+                                                        fontWeight = FontWeight.Bold,
+                                                        maxLines = 2,
+                                                        overflow = TextOverflow.Ellipsis
                                                     )
                                                     if (!kat.deskripsi.isNullOrBlank()) {
                                                         Text(
                                                             kat.deskripsi,
                                                             style = MaterialTheme.typography.bodySmall,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            maxLines = 2,
+                                                            overflow = TextOverflow.Ellipsis
                                                         )
                                                     }
                                                     Spacer(modifier = Modifier.height(4.dp))
@@ -210,7 +232,8 @@ fun HalamanKategori(
                                                     )
                                                 }
                                                 if (isOwner) {
-                                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    Spacer(modifier = Modifier.width(spacing.xs))
+                                                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                                                         Surface(
                                                             onClick = {
                                                                 editingId = kat.idKategori
@@ -218,31 +241,31 @@ fun HalamanKategori(
                                                                 viewModel.updateUiState(kat.toDetailKategori())
                                                                 showFormDialog = true
                                                             },
-                                                            shape = RoundedCornerShape(10.dp),
+                                                            shape = RoundedCornerShape(12.dp),
                                                             color = semantic.infoContainer,
-                                                            modifier = Modifier.size(40.dp)
+                                                            modifier = Modifier.size(spacing.minTouchTarget)
                                                         ) {
                                                             Box(contentAlignment = Alignment.Center) {
                                                                 Icon(
                                                                     Icons.Default.Edit,
-                                                                    contentDescription = stringResource(R.string.btn_ubah),
+                                                                    contentDescription = "Ubah ${kat.namaKategori}",
                                                                     tint = semantic.info,
-                                                                    modifier = Modifier.size(18.dp)
+                                                                    modifier = Modifier.size(20.dp)
                                                                 )
                                                             }
                                                         }
                                                         Surface(
                                                             onClick = { deleteTarget = kat },
-                                                            shape = RoundedCornerShape(10.dp),
+                                                            shape = RoundedCornerShape(12.dp),
                                                             color = semantic.dangerContainer,
-                                                            modifier = Modifier.size(40.dp)
+                                                            modifier = Modifier.size(spacing.minTouchTarget)
                                                         ) {
                                                             Box(contentAlignment = Alignment.Center) {
                                                                 Icon(
                                                                     Icons.Default.Delete,
-                                                                    contentDescription = stringResource(R.string.btn_hapus),
+                                                                    contentDescription = "Hapus ${kat.namaKategori}",
                                                                     tint = semantic.danger,
-                                                                    modifier = Modifier.size(18.dp)
+                                                                    modifier = Modifier.size(20.dp)
                                                                 )
                                                             }
                                                         }
@@ -289,7 +312,7 @@ fun HalamanKategori(
                         },
                         label = { Text("Nama Kelompok *") },
                         isError = namaErr,
-                        supportingText = if (namaErr) { { Text("Nama kelompok wajib diisi") } } else null,
+                        supportingText = if (namaErr) { { Text("Nama kelompok wajib diisi sebelum menyimpan.") } } else null,
                         singleLine = true,
                         shape = RoundedCornerShape(spacing.pillRadius),
                         modifier = Modifier.fillMaxWidth()
@@ -315,7 +338,7 @@ fun HalamanKategori(
                     },
                     enabled = !viewModel.isSaving,
                     shape = RoundedCornerShape(spacing.pillRadius),
-                    modifier = Modifier.height(spacing.minTouchTarget)
+                    modifier = Modifier.defaultMinSize(minHeight = spacing.minTouchTarget)
                 ) {
                     Text(if (viewModel.isSaving) "Menyimpan..." else stringResource(R.string.btn_simpan))
                 }
@@ -325,7 +348,7 @@ fun HalamanKategori(
                     onClick = { showFormDialog = false },
                     enabled = !viewModel.isSaving,
                     shape = RoundedCornerShape(spacing.pillRadius),
-                    modifier = Modifier.height(spacing.minTouchTarget)
+                    modifier = Modifier.defaultMinSize(minHeight = spacing.minTouchTarget)
                 ) {
                     Text(stringResource(R.string.btn_batal))
                 }

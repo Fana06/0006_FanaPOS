@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -48,6 +49,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
@@ -105,13 +107,18 @@ fun HalamanDetailProduk(
                         interactionSource = stokInteraction,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(spacing.primaryButtonHeight)
+                            .defaultMinSize(minHeight = spacing.primaryButtonHeight)
                             .pressScale(stokInteraction),
                         shape = RoundedCornerShape(spacing.pillRadius)
                     ) {
                         Icon(Icons.Default.Inventory, contentDescription = null)
                         Spacer(modifier = Modifier.width(spacing.xs))
-                        Text("Atur Jumlah Stok", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Atur Jumlah Stok",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2
+                        )
                     }
 
                     Row(
@@ -143,10 +150,13 @@ fun HalamanDetailProduk(
             modifier = Modifier.padding(innerPadding)
         ) { status ->
             when (status) {
-                is StatusUiDetailProduk.Loading -> LoadingScreen()
+                is StatusUiDetailProduk.Loading -> LoadingScreen(
+                    message = "Sedang memuat detail barang..."
+                )
                 is StatusUiDetailProduk.Error -> ErrorScreen(
                     pesan = status.pesan,
-                    retryAction = viewModel::getSatuProduk
+                    retryAction = viewModel::getSatuProduk,
+                    actionHint = "Periksa koneksi ke server toko, lalu ketuk Coba Lagi."
                 )
                 is StatusUiDetailProduk.Success -> {
                     Column(
@@ -171,10 +181,19 @@ fun HalamanDetailProduk(
         val currentVal = stokText.toIntOrNull() ?: 0
         AlertDialog(
             onDismissRequest = { showStokDialog = false },
-            title = { Text("Atur Stok: ${currentProduk.namaProduk}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
+            title = {
+                Text(
+                    "Atur Stok: ${currentProduk.namaProduk}",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                    Text("Stok saat ini: ${currentProduk.stok} ${currentProduk.satuan}", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "Stok saat ini: ${currentProduk.stok} ${currentProduk.satuan}. Ketik angka baru atau gunakan tombol -1 / +1.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(spacing.xs)
@@ -182,7 +201,7 @@ fun HalamanDetailProduk(
                         OutlinedButton(
                             onClick = { if (currentVal > 0) stokText = (currentVal - 1).toString() },
                             shape = RoundedCornerShape(spacing.pillRadius),
-                            modifier = Modifier.height(spacing.minTouchTarget)
+                            modifier = Modifier.defaultMinSize(minHeight = spacing.minTouchTarget)
                         ) { Text("-1", fontWeight = FontWeight.Bold) }
                         OutlinedTextField(
                             value = stokText,
@@ -195,7 +214,7 @@ fun HalamanDetailProduk(
                         OutlinedButton(
                             onClick = { stokText = (currentVal + 1).toString() },
                             shape = RoundedCornerShape(spacing.pillRadius),
-                            modifier = Modifier.height(spacing.minTouchTarget)
+                            modifier = Modifier.defaultMinSize(minHeight = spacing.minTouchTarget)
                         ) { Text("+1", fontWeight = FontWeight.Bold) }
                     }
                 }
@@ -211,14 +230,14 @@ fun HalamanDetailProduk(
                         }
                     },
                     shape = RoundedCornerShape(spacing.pillRadius),
-                    modifier = Modifier.height(spacing.minTouchTarget)
+                    modifier = Modifier.defaultMinSize(minHeight = spacing.minTouchTarget)
                 ) { Text(stringResource(R.string.btn_simpan)) }
             },
             dismissButton = {
                 OutlinedButton(
                     onClick = { showStokDialog = false },
                     shape = RoundedCornerShape(spacing.pillRadius),
-                    modifier = Modifier.height(spacing.minTouchTarget)
+                    modifier = Modifier.defaultMinSize(minHeight = spacing.minTouchTarget)
                 ) { Text(stringResource(R.string.btn_batal)) }
             }
         )
@@ -235,7 +254,7 @@ fun HalamanDetailProduk(
                         navigateBack()
                     } else {
                         snackbarHostState.showSnackbar(
-                            viewModel.pesanErrorAksi ?: "Gagal menghapus barang"
+                            viewModel.pesanErrorAksi ?: "Gagal menghapus barang. Coba lagi nanti."
                         )
                     }
                 }
@@ -267,7 +286,7 @@ private fun DetailDataProdukCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, semantic.outlineSubtle),
         shape = RoundedCornerShape(spacing.cardRadius),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier
@@ -304,12 +323,13 @@ private fun DetailDataProdukCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                Spacer(modifier = Modifier.width(spacing.xs))
                 StatusBadge(text = stockText, tone = stockTone)
             }
 
             Text(
                 text = Formatters.formatRupiah(produk.harga),
-                style = MaterialTheme.typography.headlineLarge,
+                style = MaterialTheme.typography.headlineLarge.tabular(),
                 color = MaterialTheme.colorScheme.primary
             )
 
@@ -325,9 +345,22 @@ private fun DetailDataProdukCard(
 
 @Composable
 private fun BarisDetailItem(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth()) {
-        Text(text = label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(modifier = Modifier.weight(1f))
-        Text(text = value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(modifier = Modifier.width(FanaTheme.spacing.xs))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.End
+        )
     }
 }

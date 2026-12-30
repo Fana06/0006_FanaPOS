@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,6 +50,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fana06.fanapos.R
@@ -108,13 +110,18 @@ fun HalamanKeuangan(
                         interactionSource = addInteraction,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(spacing.primaryButtonHeight)
+                            .defaultMinSize(minHeight = spacing.primaryButtonHeight)
                             .pressScale(addInteraction),
                         shape = RoundedCornerShape(spacing.pillRadius)
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null)
                         Spacer(modifier = Modifier.width(spacing.xs))
-                        Text("Catat Uang Baru", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Catat Uang Baru",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2
+                        )
                     }
                 }
             }
@@ -140,21 +147,24 @@ fun HalamanKeuangan(
                         FilterChip(
                             selected = viewModel.selectedJenis == null,
                             onClick = { viewModel.onSelectJenis(null) },
-                            label = { Text("Semua") }
+                            label = { Text("Semua") },
+                            modifier = Modifier.defaultMinSize(minHeight = spacing.minTouchTarget)
                         )
                     }
                     item {
                         FilterChip(
                             selected = viewModel.selectedJenis == "pemasukan",
                             onClick = { viewModel.onSelectJenis("pemasukan") },
-                            label = { Text("Uang Masuk") }
+                            label = { Text("Uang Masuk") },
+                            modifier = Modifier.defaultMinSize(minHeight = spacing.minTouchTarget)
                         )
                     }
                     item {
                         FilterChip(
                             selected = viewModel.selectedJenis == "pengeluaran",
                             onClick = { viewModel.onSelectJenis("pengeluaran") },
-                            label = { Text("Uang Keluar") }
+                            label = { Text("Uang Keluar") },
+                            modifier = Modifier.defaultMinSize(minHeight = spacing.minTouchTarget)
                         )
                     }
                 }
@@ -169,8 +179,14 @@ fun HalamanKeuangan(
             Box(modifier = Modifier.weight(1f)) {
                 FanaStateTransition(targetState = viewModel.statusUiKeuangan) { status ->
                     when (status) {
-                        is StatusUiKeuangan.Loading -> LoadingScreen()
-                        is StatusUiKeuangan.Error -> ErrorScreen(pesan = status.pesan, retryAction = viewModel::loadKeuangan)
+                        is StatusUiKeuangan.Loading -> LoadingScreen(
+                            message = "Sedang memuat catatan uang..."
+                        )
+                        is StatusUiKeuangan.Error -> ErrorScreen(
+                            pesan = status.pesan,
+                            retryAction = viewModel::loadKeuangan,
+                            actionHint = "Periksa koneksi ke server toko, lalu ketuk Coba Lagi."
+                        )
                         is StatusUiKeuangan.Success -> {
                             LazyColumn(
                                 contentPadding = PaddingValues(horizontal = spacing.md, vertical = spacing.xs),
@@ -182,9 +198,14 @@ fun HalamanKeuangan(
 
                                 if (status.daftar.records.isEmpty()) {
                                     item {
+                                        val isFiltered = viewModel.searchQuery.isNotBlank() || viewModel.selectedJenis != null
                                         EmptyStateBox(
-                                            title = "Belum ada catatan uang",
-                                            subtitle = if (isOwner) "Ketuk tombol 'Catat Uang Baru' di bawah untuk mencatat pemasukan atau pengeluaran" else "Belum ada catatan keuangan"
+                                            title = if (isFiltered) "Catatan tidak ditemukan" else "Belum ada catatan uang",
+                                            subtitle = when {
+                                                isFiltered -> "Ubah kata pencarian atau pilih filter Semua untuk menampilkan seluruh catatan."
+                                                isOwner -> "Ketuk tombol 'Catat Uang Baru' di bawah untuk mencatat pemasukan atau pengeluaran."
+                                                else -> "Belum ada catatan keuangan yang tersedia."
+                                            }
                                         )
                                     }
                                 } else {
@@ -244,8 +265,10 @@ private fun RingkasanSaldoCard(meta: DataMetaKeuangan) {
                 Text(
                     text = "Saldo Bersih Kas Usaha",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
                 )
+                Spacer(modifier = Modifier.width(spacing.xs))
                 StatusBadge(
                     text = if (meta.saldoBersih >= 0) "Kas Sehat" else "Defisit",
                     tone = if (meta.saldoBersih >= 0) StatusTone.SUCCESS else StatusTone.DANGER
@@ -253,12 +276,11 @@ private fun RingkasanSaldoCard(meta: DataMetaKeuangan) {
             }
             Text(
                 text = Formatters.formatRupiah(meta.saldoBersih),
-                style = MaterialTheme.typography.displaySmall,
+                style = MaterialTheme.typography.displaySmall.tabular(),
                 fontWeight = FontWeight.Bold,
                 color = if (meta.saldoBersih >= 0) semantic.success else semantic.danger
             )
 
-            // Visual Cashflow Proportion Bar
             if (meta.totalPemasukan > 0 || meta.totalPengeluaran > 0) {
                 Row(
                     modifier = Modifier
@@ -283,7 +305,7 @@ private fun RingkasanSaldoCard(meta: DataMetaKeuangan) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text("Total Uang Masuk", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
                         Formatters.formatRupiah(meta.totalPemasukan),
@@ -292,7 +314,7 @@ private fun RingkasanSaldoCard(meta: DataMetaKeuangan) {
                         color = semantic.success
                     )
                 }
-                Column(horizontalAlignment = Alignment.End) {
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                     Text("Total Uang Keluar", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
                         Formatters.formatRupiah(meta.totalPengeluaran),
@@ -336,10 +358,12 @@ private fun ItemCatatanKeuangan(
                     text = jenisLabel,
                     tone = if (isPemasukan) StatusTone.SUCCESS else StatusTone.DANGER
                 )
+                Spacer(modifier = Modifier.width(spacing.xs))
                 Text(
                     text = Formatters.formatDateTime(catatan.tanggal),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2
                 )
             }
 
@@ -347,7 +371,9 @@ private fun ItemCatatanKeuangan(
             Text(
                 text = catatan.keterangan,
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
             catatan.kodeTransaksi?.takeIf { it.isNotBlank() }?.let { kode ->
                 Text(

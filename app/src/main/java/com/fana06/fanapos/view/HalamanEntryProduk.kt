@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -105,13 +105,14 @@ fun HalamanEntryProduk(
                     shape = RoundedCornerShape(spacing.pillRadius),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(spacing.primaryButtonHeight)
+                        .defaultMinSize(minHeight = spacing.primaryButtonHeight)
                         .pressScale(saveInteraction)
                 ) {
                     Text(
                         text = if (viewModel.isLoading) "Menyimpan..." else stringResource(R.string.btn_simpan),
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2
                     )
                 }
             }
@@ -154,22 +155,25 @@ fun EntryProdukBody(
 
         if (daftarKategori.isEmpty() && onNavigateToKategori != null) {
             EmptyStateBox(
-                title = "Belum ada Kelompok Barang (Kategori)",
-                subtitle = "Buat dulu kelompok barang sebelum menambahkan produk"
+                title = "Belum ada Kelompok Barang",
+                subtitle = "Buat minimal 1 kelompok barang terlebih dahulu sebelum menyimpan produk."
             )
             OutlinedButton(
                 onClick = onNavigateToKategori,
                 shape = RoundedCornerShape(spacing.pillRadius),
-                modifier = Modifier.fillMaxWidth().height(spacing.minTouchTarget)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = spacing.minTouchTarget)
             ) {
-                Text("Buat Kelompok Barang Sekarang")
+                Text("Buat Kelompok Barang Sekarang", maxLines = 2)
             }
         }
 
         Card(
             shape = RoundedCornerShape(spacing.cardRadius),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, semantic.outlineSubtle)
+            border = BorderStroke(1.dp, semantic.outlineSubtle),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             FormTambahProduk(
                 detailProduk = uiStateProduk.detailProduk,
@@ -215,7 +219,7 @@ fun FormTambahProduk(
                     Toast.makeText(context, "Foto barang berhasil disimpan", Toast.LENGTH_SHORT).show()
                 }
                 .onFailure { err ->
-                    Toast.makeText(context, err.localizedMessage ?: "Gagal menyimpan foto", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, err.localizedMessage ?: "Gagal menyimpan foto. Coba pilih gambar lain.", Toast.LENGTH_SHORT).show()
                 }
         }
     }
@@ -231,7 +235,8 @@ fun FormTambahProduk(
                     selected = detailProduk.idKategori == kat.idKategori,
                     onClick = { onValueChange(detailProduk.copy(idKategori = kat.idKategori)) },
                     label = { Text(kat.namaKategori) },
-                    enabled = enabled
+                    enabled = enabled,
+                    modifier = Modifier.defaultMinSize(minHeight = spacing.minTouchTarget)
                 )
             }
         }
@@ -244,7 +249,7 @@ fun FormTambahProduk(
             },
             label = { Text("Kode Barang * (contoh: BRG-01)") },
             isError = kodeErr,
-            supportingText = if (kodeErr) { { Text("Kode barang wajib diisi") } } else null,
+            supportingText = if (kodeErr) { { Text("Isi kode barang singkat agar mudah dicari.") } } else null,
             shape = RoundedCornerShape(spacing.pillRadius),
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled,
@@ -259,7 +264,7 @@ fun FormTambahProduk(
             },
             label = { Text("Nama Barang *") },
             isError = namaErr,
-            supportingText = if (namaErr) { { Text("Nama barang wajib diisi") } } else null,
+            supportingText = if (namaErr) { { Text("Nama barang wajib diisi sebelum disimpan.") } } else null,
             shape = RoundedCornerShape(spacing.pillRadius),
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled,
@@ -275,7 +280,7 @@ fun FormTambahProduk(
                 },
                 label = { Text("Harga Jual *") },
                 isError = hargaErr,
-                supportingText = if (hargaErr) { { Text("Isi angka >= 0") } } else null,
+                supportingText = if (hargaErr) { { Text("Isi angka 0 atau lebih") } } else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 shape = RoundedCornerShape(spacing.pillRadius),
                 modifier = Modifier.weight(1f),
@@ -290,7 +295,7 @@ fun FormTambahProduk(
                 },
                 label = { Text("Jumlah Stok *") },
                 isError = stokErr,
-                supportingText = if (stokErr) { { Text("Isi angka >= 0") } } else null,
+                supportingText = if (stokErr) { { Text("Isi angka 0 atau lebih") } } else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 shape = RoundedCornerShape(spacing.pillRadius),
                 modifier = Modifier.weight(1f),
@@ -307,7 +312,7 @@ fun FormTambahProduk(
             },
             label = { Text("Satuan * (pcs, bungkus, kg)") },
             isError = satuanErr,
-            supportingText = if (satuanErr) { { Text("Satuan barang wajib diisi") } } else null,
+            supportingText = if (satuanErr) { { Text("Isi satuan jual, misalnya pcs atau kg.") } } else null,
             shape = RoundedCornerShape(spacing.pillRadius),
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled,
@@ -320,11 +325,14 @@ fun FormTambahProduk(
             shape = RoundedCornerShape(spacing.pillRadius),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(spacing.minTouchTarget)
+                .defaultMinSize(minHeight = spacing.minTouchTarget)
         ) {
             Icon(Icons.Default.Image, contentDescription = null)
             Spacer(modifier = Modifier.width(spacing.xs))
-            Text(if (detailProduk.gambarPath.isBlank()) "Pilih Foto Barang (Opsional)" else "Ganti Foto Barang")
+            Text(
+                if (detailProduk.gambarPath.isBlank()) "Pilih Foto Barang (Opsional)" else "Ganti Foto Barang",
+                maxLines = 2
+            )
         }
 
         AnimatedVisibility(visible = detailProduk.gambarPath.isNotBlank()) {

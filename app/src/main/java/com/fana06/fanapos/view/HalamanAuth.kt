@@ -8,8 +8,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,7 +21,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -108,7 +110,6 @@ fun HalamanLogin(
             Column(verticalArrangement = Arrangement.spacedBy(spacing.lg)) {
                 Spacer(modifier = Modifier.height(spacing.xs))
 
-                // Minimalist Brand Header
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(spacing.sm)
@@ -123,7 +124,7 @@ fun HalamanLogin(
                         Icon(
                             imageVector = Icons.Default.PointOfSale,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(26.dp)
                         )
                     }
@@ -177,7 +178,7 @@ fun HalamanLogin(
                         leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
                         isError = emailFormatInvalid,
                         supportingText = if (emailFormatInvalid) {
-                            { Text("Format email belum benar") }
+                            { Text("Masukkan format email yang benar, contoh: nama@toko.com") }
                         } else null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         singleLine = true,
@@ -194,10 +195,13 @@ fun HalamanLogin(
                         placeholder = { Text("Masukkan kata sandi") },
                         leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                         trailingIcon = {
-                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            IconButton(
+                                onClick = { passwordVisible = !passwordVisible },
+                                modifier = Modifier.size(spacing.minTouchTarget)
+                            ) {
                                 Icon(
                                     if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = "Lihat Sandi"
+                                    contentDescription = if (passwordVisible) "Sembunyikan sandi" else "Lihat sandi"
                                 )
                             }
                         },
@@ -223,7 +227,7 @@ fun HalamanLogin(
                         interactionSource = loginInteraction,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(spacing.primaryButtonHeight)
+                            .defaultMinSize(minHeight = spacing.primaryButtonHeight)
                             .pressScale(loginInteraction),
                         shape = RoundedCornerShape(spacing.pillRadius)
                     ) {
@@ -237,7 +241,8 @@ fun HalamanLogin(
                             Text(
                                 text = "Masuk",
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2
                             )
                         }
                     }
@@ -249,11 +254,12 @@ fun HalamanLogin(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(spacing.minTouchTarget)
+                            .defaultMinSize(minHeight = spacing.minTouchTarget)
                     ) {
                         Text(
                             text = "Daftar Akun Toko Baru",
-                            style = MaterialTheme.typography.labelLarge
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 2
                         )
                     }
                 }
@@ -262,7 +268,7 @@ fun HalamanLogin(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun HalamanRegister(
     viewModel: AuthViewModel,
@@ -309,7 +315,7 @@ fun HalamanRegister(
                     interactionSource = registerInteraction,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(spacing.primaryButtonHeight)
+                        .defaultMinSize(minHeight = spacing.primaryButtonHeight)
                         .pressScale(registerInteraction),
                     shape = RoundedCornerShape(spacing.pillRadius)
                 ) {
@@ -320,7 +326,12 @@ fun HalamanRegister(
                             strokeWidth = 2.5.dp
                         )
                     } else {
-                        Text("Simpan & Daftar", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Simpan & Daftar",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2
+                        )
                     }
                 }
             }
@@ -330,6 +341,7 @@ fun HalamanRegister(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(spacing.md),
             verticalArrangement = Arrangement.spacedBy(spacing.sm)
@@ -348,19 +360,24 @@ fun HalamanRegister(
             Card(
                 shape = RoundedCornerShape(spacing.cardRadius),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, semantic.outlineSubtle)
+                border = BorderStroke(1.dp, semantic.outlineSubtle),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(
                     modifier = Modifier.padding(spacing.md),
                     verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
                     Text("Daftar Sebagai:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xxs)
+                    ) {
                         listOf("Pemilik UMKM", "Kasir").forEach { roleOption ->
                             FilterChip(
                                 selected = detail.role == roleOption,
                                 onClick = { viewModel.updateRegisterState(detail.copy(role = roleOption)) },
-                                label = { Text(roleOption) }
+                                label = { Text(roleOption) },
+                                modifier = Modifier.defaultMinSize(minHeight = spacing.minTouchTarget)
                             )
                         }
                     }
@@ -373,7 +390,7 @@ fun HalamanRegister(
                         leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                         isError = namaErr,
                         supportingText = if (namaErr) {
-                            { Text("Minimal 2 karakter") }
+                            { Text("Ketik nama lengkap minimal 2 huruf") }
                         } else null,
                         singleLine = true,
                         shape = RoundedCornerShape(spacing.pillRadius),
@@ -389,7 +406,7 @@ fun HalamanRegister(
                         leadingIcon = { Icon(Icons.Default.Store, contentDescription = null) },
                         isError = usahaErr,
                         supportingText = if (usahaErr) {
-                            { Text("Minimal 2 karakter") }
+                            { Text("Ketik nama toko minimal 2 huruf") }
                         } else null,
                         singleLine = true,
                         shape = RoundedCornerShape(spacing.pillRadius),
@@ -406,7 +423,7 @@ fun HalamanRegister(
                             leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
                             isError = ownerEmailErr,
                             supportingText = if (ownerEmailErr) {
-                                { Text("Masukkan email pemilik yang valid") }
+                                { Text("Masukkan email pemilik toko yang sudah terdaftar") }
                             } else null,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                             singleLine = true,
@@ -424,7 +441,7 @@ fun HalamanRegister(
                         leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
                         isError = emailErr,
                         supportingText = if (emailErr) {
-                            { Text("Format email belum benar") }
+                            { Text("Masukkan format email yang benar, contoh: nama@toko.com") }
                         } else null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         singleLine = true,
@@ -439,16 +456,19 @@ fun HalamanRegister(
                         label = { Text("Kata Sandi (min. 6 karakter) *") },
                         leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                         trailingIcon = {
-                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            IconButton(
+                                onClick = { passwordVisible = !passwordVisible },
+                                modifier = Modifier.size(spacing.minTouchTarget)
+                            ) {
                                 Icon(
                                     if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = "Lihat Sandi"
+                                    contentDescription = if (passwordVisible) "Sembunyikan sandi" else "Lihat sandi"
                                 )
                             }
                         },
                         isError = passErr,
                         supportingText = if (passErr) {
-                            { Text("Kata sandi minimal 6 karakter") }
+                            { Text("Masukkan kata sandi minimal 6 huruf atau angka") }
                         } else null,
                         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         singleLine = true,
@@ -464,7 +484,7 @@ fun HalamanRegister(
                         leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                         isError = confirmErr,
                         supportingText = if (confirmErr) {
-                            { Text("Kata sandi tidak cocok") }
+                            { Text("Ketik ulang kata sandi yang sama persis") }
                         } else null,
                         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         singleLine = true,

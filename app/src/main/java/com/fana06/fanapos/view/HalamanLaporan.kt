@@ -8,15 +8,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
@@ -38,17 +37,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fana06.fanapos.modeldata.DataLaporanPenjualan
-import com.fana06.fanapos.ui.theme.EmeraldDark
-import com.fana06.fanapos.ui.theme.EmeraldPrimary
 import com.fana06.fanapos.ui.theme.FanaTheme
-import com.fana06.fanapos.ui.theme.TealSecondary
 import com.fana06.fanapos.ui.theme.tabular
 import com.fana06.fanapos.utils.Formatters
 import com.fana06.fanapos.view.route.DestinasiLaporan
@@ -92,7 +88,8 @@ fun HalamanLaporan(
                     FilterChip(
                         selected = viewModel.periodeDipilih == periode,
                         onClick = { viewModel.loadLaporan(periode) },
-                        label = { Text(periode.label) }
+                        label = { Text(periode.label, maxLines = 1) },
+                        modifier = Modifier.defaultMinSize(minHeight = spacing.minTouchTarget)
                     )
                 }
             }
@@ -100,10 +97,13 @@ fun HalamanLaporan(
             Box(modifier = Modifier.weight(1f)) {
                 FanaStateTransition(targetState = viewModel.statusUiLaporan) { status ->
                     when (status) {
-                        is StatusUiLaporan.Loading -> LoadingScreen()
+                        is StatusUiLaporan.Loading -> LoadingScreen(
+                            message = "Sedang menyiapkan laporan penjualan..."
+                        )
                         is StatusUiLaporan.Error -> ErrorScreen(
                             pesan = status.pesan,
-                            retryAction = { viewModel.loadLaporan() }
+                            retryAction = { viewModel.loadLaporan() },
+                            actionHint = "Periksa koneksi ke server toko, lalu ketuk Coba Lagi."
                         )
                         is StatusUiLaporan.Success -> {
                             LaporanContent(laporan = status.laporan)
@@ -145,31 +145,32 @@ private fun LaporanContent(laporan: DataLaporanPenjualan) {
                     Text(
                         text = "Total Penjualan",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.78f)
+                        color = semantic.onHeroMuted
                     )
                     Text(
                         text = Formatters.formatRupiah(r.totalPenjualan),
-                        style = MaterialTheme.typography.displaySmall,
+                        style = MaterialTheme.typography.displaySmall.tabular(),
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = semantic.onHero
                     )
                     Spacer(modifier = Modifier.height(2.dp))
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.2f))
+                    HorizontalDivider(color = semantic.heroDivider)
                     Spacer(modifier = Modifier.height(2.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Laba Bersih",
+                            text = "Untung Bersih",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.85f)
+                            color = semantic.onHeroMuted
                         )
                         Text(
                             text = Formatters.formatRupiah(r.labaBersih),
                             style = MaterialTheme.typography.titleMedium.tabular(),
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFA7F3D0)
+                            color = semantic.onHeroAccent
                         )
                     }
                 }
@@ -214,28 +215,48 @@ private fun LaporanContent(laporan: DataLaporanPenjualan) {
             }
         }
 
+        if (r.jumlahTransaksi == 0 && laporan.metodeBayar.isEmpty() && laporan.produkTerlaris.isEmpty()) {
+            item {
+                EmptyStateBox(
+                    title = "Belum ada penjualan di periode ini",
+                    subtitle = "Pilih periode lain di atas, atau catat penjualan baru melalui menu Kasir."
+                )
+            }
+        }
+
         if (laporan.metodeBayar.isNotEmpty()) {
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(spacing.cardRadius),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, semantic.outlineSubtle)
+                    border = BorderStroke(1.dp, semantic.outlineSubtle),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(spacing.md),
                         verticalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
-                        Text("Rekap Cara Pembayaran", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Rekap Cara Pembayaran",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
                         HorizontalDivider(color = semantic.outlineSubtle)
                         laporan.metodeBayar.forEach { m ->
                             val ratio = (m.totalPenjualan / maxMetodeSales).toFloat().coerceIn(0f, 1f)
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("${m.metodeBayar} (${m.jumlahTransaksi} nota)", style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        "${m.metodeBayar} (${m.jumlahTransaksi} nota)",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 2,
+                                        modifier = Modifier.weight(1f)
+                                    )
                                     Text(
                                         Formatters.formatRupiah(m.totalPenjualan),
                                         style = MaterialTheme.typography.bodyMedium.tabular(),
@@ -264,23 +285,34 @@ private fun LaporanContent(laporan: DataLaporanPenjualan) {
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(spacing.cardRadius),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, semantic.outlineSubtle)
+                    border = BorderStroke(1.dp, semantic.outlineSubtle),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(spacing.md),
                         verticalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
-                        Text("Barang Paling Laku", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Barang Paling Laku",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
                         HorizontalDivider(color = semantic.outlineSubtle)
                         laporan.produkTerlaris.forEachIndexed { idx, p ->
                             val ratio = (p.totalPendapatan / maxTopProductRev).toFloat().coerceIn(0f, 1f)
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text("${idx + 1}. ${p.namaProduk}", fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            "${idx + 1}. ${p.namaProduk}",
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                         Text(
                                             "${p.totalTerjual} ${p.satuan} terjual",
                                             style = MaterialTheme.typography.bodySmall,
@@ -315,22 +347,30 @@ private fun LaporanContent(laporan: DataLaporanPenjualan) {
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(spacing.cardRadius),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, semantic.outlineSubtle)
+                    border = BorderStroke(1.dp, semantic.outlineSubtle),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(spacing.md),
                         verticalArrangement = Arrangement.spacedBy(spacing.xs)
                     ) {
-                        Text("Penjualan Per Hari", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Penjualan Per Hari",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
                         HorizontalDivider(color = semantic.outlineSubtle)
                         laporan.penjualanHarian.forEach { h ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    "${Formatters.formatDateTime(h.tanggal)} (${h.jumlahTransaksi} nota)",
-                                    style = MaterialTheme.typography.bodyMedium
+                                    "${Formatters.formatDateOnly(h.tanggal)} (${h.jumlahTransaksi} nota)",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 2,
+                                    modifier = Modifier.weight(1f)
                                 )
                                 Text(
                                     Formatters.formatRupiah(h.totalPenjualan),

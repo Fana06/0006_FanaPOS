@@ -1,8 +1,8 @@
 package com.fana06.fanapos.view
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -63,13 +63,14 @@ fun HalamanEditProduk(
                     shape = RoundedCornerShape(spacing.pillRadius),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(spacing.primaryButtonHeight)
+                        .defaultMinSize(minHeight = spacing.primaryButtonHeight)
                         .pressScale(saveInteraction)
                 ) {
                     Text(
                         text = if (viewModel.isLoading) "Menyimpan..." else stringResource(R.string.btn_simpan),
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2
                     )
                 }
             }
