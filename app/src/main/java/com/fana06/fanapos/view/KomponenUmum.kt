@@ -6,10 +6,8 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
@@ -24,6 +22,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,12 +33,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -195,15 +198,16 @@ fun SectionHeader(
 fun StatusBadge(
     text: String,
     tone: StatusTone,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showIcon: Boolean = true
 ) {
     val semantic = FanaTheme.colors
-    val (bg, fg) = when (tone) {
-        StatusTone.SUCCESS -> semantic.successContainer to semantic.success
-        StatusTone.WARNING -> semantic.warningContainer to semantic.warning
-        StatusTone.DANGER -> semantic.dangerContainer to semantic.danger
-        StatusTone.INFO -> semantic.infoContainer to semantic.info
-        StatusTone.NEUTRAL -> semantic.surfaceSubtle to MaterialTheme.colorScheme.onSurfaceVariant
+    val (bg, fg, icon) = when (tone) {
+        StatusTone.SUCCESS -> Triple(semantic.successContainer, semantic.success, Icons.Default.CheckCircle)
+        StatusTone.WARNING -> Triple(semantic.warningContainer, semantic.warning, Icons.Default.WarningAmber)
+        StatusTone.DANGER -> Triple(semantic.dangerContainer, semantic.danger, Icons.Default.Cancel)
+        StatusTone.INFO -> Triple(semantic.infoContainer, semantic.info, Icons.Default.Info)
+        StatusTone.NEUTRAL -> Triple(semantic.surfaceSubtle, MaterialTheme.colorScheme.onSurfaceVariant, null)
     }
 
     Surface(
@@ -211,33 +215,51 @@ fun StatusBadge(
         color = bg,
         shape = RoundedCornerShape(100.dp)
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = fg,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (showIcon && icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = fg,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = fg,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
 @Composable
-fun LoadingScreen(modifier: Modifier = Modifier) {
+fun LoadingScreen(
+    message: String = "Sedang memuat data terbaru...",
+    modifier: Modifier = Modifier
+) {
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
         Column(
+            modifier = Modifier.padding(FanaTheme.spacing.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(FanaTheme.spacing.sm)
         ) {
             CircularProgressIndicator(strokeWidth = 3.dp)
             Text(
-                text = "Memuat data...",
+                text = message,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
             )
         }
     }
@@ -247,7 +269,8 @@ fun LoadingScreen(modifier: Modifier = Modifier) {
 fun ErrorScreen(
     pesan: String = stringResource(R.string.gagal_muat),
     retryAction: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    actionHint: String = "Pastikan server lokal aktif dan HP terhubung, lalu ketuk tombol Coba Lagi di bawah."
 ) {
     Column(
         modifier = modifier
@@ -272,15 +295,23 @@ fun ErrorScreen(
         Spacer(modifier = Modifier.height(FanaTheme.spacing.md))
         Text(
             text = pesan,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onBackground,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = actionHint,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = FanaTheme.spacing.md)
         )
         Button(
             onClick = retryAction,
             shape = RoundedCornerShape(FanaTheme.spacing.pillRadius),
-            modifier = Modifier.height(FanaTheme.spacing.minTouchTarget)
+            modifier = Modifier.defaultMinSize(minHeight = FanaTheme.spacing.minTouchTarget)
         ) {
             Text(stringResource(R.string.retry), style = MaterialTheme.typography.labelLarge)
         }
@@ -302,7 +333,9 @@ fun SearchBarField(
             Text(
                 placeholder,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         },
         leadingIcon = {
@@ -314,8 +347,11 @@ fun SearchBarField(
         },
         trailingIcon = {
             AnimatedVisibility(visible = query.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Default.Close, contentDescription = "Bersihkan")
+                IconButton(
+                    onClick = { onQueryChange("") },
+                    modifier = Modifier.size(FanaTheme.spacing.minTouchTarget)
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = "Hapus kata pencarian")
                 }
             }
         },
@@ -345,7 +381,7 @@ fun ErrorBanner(
         border = BorderStroke(1.dp, semantic.danger.copy(alpha = 0.35f))
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = FanaTheme.spacing.sm, vertical = FanaTheme.spacing.sm),
+            modifier = Modifier.padding(horizontal = FanaTheme.spacing.sm, vertical = FanaTheme.spacing.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -363,7 +399,10 @@ fun ErrorBanner(
                 modifier = Modifier.weight(1f)
             )
             if (onDismiss != null) {
-                TextButton(onClick = onDismiss) {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.defaultMinSize(minHeight = FanaTheme.spacing.minTouchTarget)
+                ) {
                     Text("Tutup", color = semantic.danger, fontWeight = FontWeight.Bold)
                 }
             }
@@ -385,7 +424,7 @@ fun SuccessBanner(
         border = BorderStroke(1.dp, semantic.success.copy(alpha = 0.35f))
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = FanaTheme.spacing.sm, vertical = FanaTheme.spacing.sm),
+            modifier = Modifier.padding(horizontal = FanaTheme.spacing.sm, vertical = FanaTheme.spacing.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -403,7 +442,10 @@ fun SuccessBanner(
                 modifier = Modifier.weight(1f)
             )
             if (onDismiss != null) {
-                TextButton(onClick = onDismiss) {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.defaultMinSize(minHeight = FanaTheme.spacing.minTouchTarget)
+                ) {
                     Text("Tutup", color = semantic.success, fontWeight = FontWeight.Bold)
                 }
             }
@@ -444,7 +486,7 @@ fun MetricCard(
                 style = MaterialTheme.typography.titleMedium.tabular(),
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -464,20 +506,20 @@ fun ActionChipButton(
         onClick = onClick,
         interactionSource = interactionSource,
         modifier = modifier
-            .height(FanaTheme.spacing.minTouchTarget)
+            .defaultMinSize(minHeight = FanaTheme.spacing.minTouchTarget)
             .pressScale(interactionSource),
         shape = RoundedCornerShape(FanaTheme.spacing.pillRadius),
         border = BorderStroke(1.dp, tint.copy(alpha = 0.45f)),
-        contentPadding = PaddingValues(horizontal = FanaTheme.spacing.xs, vertical = 6.dp),
+        contentPadding = PaddingValues(horizontal = FanaTheme.spacing.sm, vertical = 8.dp),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = tint)
     ) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(modifier = Modifier.width(4.dp))
+        Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-            softWrap = false
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -506,7 +548,7 @@ fun ConfirmDeleteDialog(
                     onConfirm()
                 },
                 shape = RoundedCornerShape(FanaTheme.spacing.pillRadius),
-                modifier = Modifier.height(FanaTheme.spacing.minTouchTarget),
+                modifier = Modifier.defaultMinSize(minHeight = FanaTheme.spacing.minTouchTarget),
                 colors = ButtonDefaults.buttonColors(containerColor = FanaTheme.colors.danger)
             ) {
                 Text(confirmText, fontWeight = FontWeight.Bold)
@@ -516,7 +558,7 @@ fun ConfirmDeleteDialog(
             OutlinedButton(
                 onClick = onDismiss,
                 shape = RoundedCornerShape(FanaTheme.spacing.pillRadius),
-                modifier = Modifier.height(FanaTheme.spacing.minTouchTarget)
+                modifier = Modifier.defaultMinSize(minHeight = FanaTheme.spacing.minTouchTarget)
             ) {
                 Text(stringResource(R.string.tidak))
             }
@@ -528,13 +570,15 @@ fun ConfirmDeleteDialog(
 fun EmptyStateBox(
     title: String,
     subtitle: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null
 ) {
     Card(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = FanaTheme.spacing.xs),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = BorderStroke(1.dp, FanaTheme.colors.outlineSubtle),
         shape = RoundedCornerShape(FanaTheme.spacing.cardRadius)
     ) {
@@ -544,6 +588,22 @@ fun EmptyStateBox(
                 .padding(FanaTheme.spacing.xl),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            if (icon != null) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(FanaTheme.colors.surfaceSubtle, RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(FanaTheme.spacing.sm))
+            }
             Text(
                 title,
                 style = MaterialTheme.typography.titleMedium,
@@ -631,7 +691,9 @@ fun ReceiptPdfDialog(
                 Button(
                     onClick = onOpenPdf,
                     shape = RoundedCornerShape(FanaTheme.spacing.pillRadius),
-                    modifier = Modifier.fillMaxWidth().height(FanaTheme.spacing.minTouchTarget)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = FanaTheme.spacing.minTouchTarget)
                 ) {
                     Icon(Icons.Default.PictureAsPdf, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
@@ -640,7 +702,9 @@ fun ReceiptPdfDialog(
                 OutlinedButton(
                     onClick = onSharePdf,
                     shape = RoundedCornerShape(FanaTheme.spacing.pillRadius),
-                    modifier = Modifier.fillMaxWidth().height(FanaTheme.spacing.minTouchTarget)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = FanaTheme.spacing.minTouchTarget)
                 ) {
                     Icon(Icons.Default.Share, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
@@ -652,7 +716,7 @@ fun ReceiptPdfDialog(
             Button(
                 onClick = onDismiss,
                 shape = RoundedCornerShape(FanaTheme.spacing.pillRadius),
-                modifier = Modifier.height(FanaTheme.spacing.minTouchTarget)
+                modifier = Modifier.defaultMinSize(minHeight = FanaTheme.spacing.minTouchTarget)
             ) {
                 Text("Selesai")
             }

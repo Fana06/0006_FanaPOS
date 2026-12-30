@@ -2,6 +2,7 @@ package com.fana06.fanapos.utils
 
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 object Formatters {
@@ -15,28 +16,44 @@ object Formatters {
         return formatted.replace("Rp", "Rp ").replace("  ", " ").trim()
     }
 
-    fun formatDateTime(isoString: String): String {
-        if (isoString.isBlank()) return "-"
+    private fun parseIsoDate(isoString: String): Pair<Date, Boolean>? {
+        if (isoString.isBlank()) return null
         val clean = isoString.replace("Z", "")
         val inputPatterns = listOf(
-            "yyyy-MM-dd'T'HH:mm:ss.SSS",
-            "yyyy-MM-dd'T'HH:mm:ss",
-            "yyyy-MM-dd HH:mm:ss",
-            "yyyy-MM-dd"
+            "yyyy-MM-dd'T'HH:mm:ss.SSS" to true,
+            "yyyy-MM-dd'T'HH:mm:ss" to true,
+            "yyyy-MM-dd HH:mm:ss" to true,
+            "yyyy-MM-dd" to false
         )
-        for (pattern in inputPatterns) {
+        for ((pattern, hasTime) in inputPatterns) {
             val parsed = runCatching {
                 SimpleDateFormat(pattern, Locale.US).parse(clean)
             }.getOrNull()
-            if (parsed != null) {
-                val outPattern = if (pattern == "yyyy-MM-dd") "dd MMM yyyy" else "dd MMM yyyy, HH:mm"
-                return SimpleDateFormat(outPattern, indonesiaLocale).format(parsed)
-            }
+            if (parsed != null) return parsed to hasTime
         }
-        return isoString
+        return null
+    }
+
+    fun formatDateTime(isoString: String): String {
+        if (isoString.isBlank()) return "-"
+        val (parsed, hasTime) = parseIsoDate(isoString) ?: return isoString
+        val outPattern = if (hasTime) "dd MMM yyyy, HH:mm" else "dd MMM yyyy"
+        return SimpleDateFormat(outPattern, indonesiaLocale).format(parsed)
+    }
+
+    fun formatTimeOnly(isoString: String): String {
+        val (parsed, hasTime) = parseIsoDate(isoString) ?: return "-"
+        if (!hasTime) return "-"
+        return SimpleDateFormat("HH:mm", indonesiaLocale).format(parsed)
+    }
+
+    fun formatDateOnly(isoString: String): String {
+        if (isoString.isBlank()) return "-"
+        val (parsed, _) = parseIsoDate(isoString) ?: return isoString
+        return SimpleDateFormat("dd MMM yyyy", indonesiaLocale).format(parsed)
     }
 
     fun todayIsoDate(): String {
-        return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date())
+        return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     }
 }
