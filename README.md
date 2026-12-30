@@ -95,7 +95,12 @@ Berikut adalah linimasa pengembangan proyek **0006_FanaPOS** yang direkonstruksi
 - **Tipografi Plus Jakarta Sans & Komponen Modern** ( `8a48629` ): Penerapan font `Plus Jakarta Sans` (`res/font/`), penyesuaian skema warna emerald WCAG AA, dan penyeragaman kartu datar tanpa bayangan berlebih.
 - **Dashboard Kasir Modular Ramah Segala Usia** ( `4c7b788` ): Perombakan `HalamanHome` dengan zona ringkasan emerald, dock aksi kasir cepat, serta kartu modular (meter arus kas, meter stok, grafik mini 4 kolom, daftar restok & nota) dengan label jelas tanpa pertanyaan.
 - **Login Simpel Tanpa Alamat Server & Fallback Lokal Otomatis** ( `9ec923f` ): Penghapusan pengaturan server dari halaman depan Login serta penambahan `localFallbackInterceptor` (`localhost:3001` via `adb reverse` dengan fallback otomatis ke `10.0.2.2:3001`).
-- **Penyelarasan Seluruh Layar & Audit Akhir** ( `99dbd78` ): Penyeragaman tampilan datar di Kasir, Barang & Stok, Kelompok Barang, Catatan Uang, Daftar Nota, dan Laporan Usaha, diikuti pengujian CRUDS, RBAC, validasi, unit test, serta data dummy `Toko Faza`.
+- **Penyelarasan Seluruh Layar & Audit Akhir** ( `99dbd78`, `89da4a5` ): Penyeragaman tampilan datar di Kasir, Barang & Stok, Kelompok Barang, Catatan Uang, Daftar Nota, dan Laporan Usaha, diikuti pengujian CRUDS, RBAC, validasi, unit test, serta data dummy `Toko Faza`.
+- **Perbaikan UX UMKM, Aksesibilitas WCAG AA & Penyeragaman Seluruh Layar** ( `4cea5f4`, `8ad593e`, `de205e3`, `ca4645f` ):
+  - Upgrade token warna kontras WCAG AA (`Color.kt`), `StatusBadge` berikon semantik, dan komponen ramah pembesaran font (`defaultMinSize(minHeight = 48.dp)`, `maxLines = 2`).
+  - Redesign `HalamanHome` satu tangan untuk pemilik UMKM: ringkasan hari ini (pembeli & rata-rata belanja), baris peringatan stok langsung di bawah header, pull-to-refresh, menu profil (Panduan & Keluar), grid 1 bagian, rumus `Uang Masuk - Uang Keluar = Untung Bulan Ini`, dan penjualan terakhir ringkas.
+  - Perbaikan `HalamanKasir`: total belanja selalu terlihat, tombol `-`/`+`/aksi minimal `48dp`, tombol `Uang Pas` & nominal cepat, serta tampilan **Uang Kembali** berukuran besar.
+  - Pemindahan daftar file nota PDF tersimpan ke `HalamanRiwayat`, penghapusan warna hardcode di `HalamanLaporan` & `HalamanAuth`, tombol aksi `48dp` di `HalamanKategori`, serta pesan error/kosong yang menjelaskan langkah berikutnya.
 
 ---
 
