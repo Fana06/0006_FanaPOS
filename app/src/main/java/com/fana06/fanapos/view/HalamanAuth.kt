@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,11 +28,9 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PointOfSale
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Store
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -40,8 +40,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,6 +53,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -69,144 +71,109 @@ import kotlinx.coroutines.launch
 @Composable
 fun HalamanLogin(
     viewModel: AuthViewModel,
-    statusSesi: StatusSesiAuth,
+    @Suppress("UNUSED_PARAMETER") statusSesi: StatusSesiAuth,
     onLoginSuccess: () -> Unit,
     onNavigateToRegister: () -> Unit
 ) {
     val coroutineScope = rememberCoroutineScope()
     var passwordVisible by remember { mutableStateOf(false) }
-    var showServerDialog by remember { mutableStateOf(false) }
     val detail = viewModel.uiStateLogin.detailLogin
     val emailFormatInvalid = detail.email.isNotBlank() &&
         !Patterns.EMAIL_ADDRESS.matcher(detail.email.trim()).matches()
     val loginInteraction = remember { MutableInteractionSource() }
+    val spacing = FanaTheme.spacing
+    val semantic = FanaTheme.colors
+
+    val inputColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = MaterialTheme.colorScheme.surface,
+        unfocusedContainerColor = semantic.surfaceSubtle,
+        focusedBorderColor = MaterialTheme.colorScheme.primary,
+        unfocusedBorderColor = Color.Transparent
+    )
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            ThumbZoneBottomBar {
-                Button(
-                    onClick = {
-                        coroutineScope.launch {
-                            if (viewModel.login()) {
-                                onLoginSuccess()
-                            }
-                        }
-                    },
-                    enabled = !viewModel.isLoading,
-                    interactionSource = loginInteraction,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(FanaTheme.spacing.primaryButtonHeight)
-                        .pressScale(loginInteraction),
-                    shape = RoundedCornerShape(FanaTheme.spacing.pillRadius)
-                ) {
-                    if (viewModel.isLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = 2.5.dp
-                        )
-                    } else {
-                        Text(
-                            text = "Masuk ke Aplikasi",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-
-                OutlinedButton(
-                    onClick = {
-                        viewModel.clearPesan()
-                        onNavigateToRegister()
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(FanaTheme.spacing.minTouchTarget),
-                    shape = RoundedCornerShape(FanaTheme.spacing.pillRadius)
-                ) {
-                    Text(
-                        text = "Belum Punya Akun? Daftar Baru",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
-            }
-        }
+        containerColor = MaterialTheme.colorScheme.surface
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(FanaTheme.spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(FanaTheme.spacing.md)
+                .padding(horizontal = spacing.xl, vertical = spacing.lg),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Spacer(modifier = Modifier.height(FanaTheme.spacing.xs))
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.lg)) {
+                Spacer(modifier = Modifier.height(spacing.xs))
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(14.dp)),
-                    contentAlignment = Alignment.Center
+                // Minimalist Brand Header
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.PointOfSale,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(28.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PointOfSale,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "FanaPOS",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Kasir & pembukuan toko simpel",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
-                Spacer(modifier = Modifier.width(FanaTheme.spacing.sm))
-                Column {
+
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "FanaPOS",
+                        text = "Masuk ke Toko",
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Kasir digital mudah untuk toko & warung",
+                        text = "Gunakan akun email yang sudah terdaftar",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
 
-            AnimatedVisibility(visible = viewModel.pesanError != null) {
-                viewModel.pesanError?.let {
-                    ErrorBanner(message = it, onDismiss = viewModel::clearPesan)
+                AnimatedVisibility(visible = viewModel.pesanError != null) {
+                    viewModel.pesanError?.let {
+                        ErrorBanner(message = it, onDismiss = viewModel::clearPesan)
+                    }
                 }
-            }
 
-            AnimatedVisibility(visible = viewModel.pesanSukses != null) {
-                viewModel.pesanSukses?.let {
-                    SuccessBanner(message = it, onDismiss = viewModel::clearPesan)
+                AnimatedVisibility(visible = viewModel.pesanSukses != null) {
+                    viewModel.pesanSukses?.let {
+                        SuccessBanner(message = it, onDismiss = viewModel::clearPesan)
+                    }
                 }
-            }
 
-            Card(
-                shape = RoundedCornerShape(FanaTheme.spacing.cardRadius),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, FanaTheme.colors.outlineSubtle),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(FanaTheme.spacing.md),
-                    verticalArrangement = Arrangement.spacedBy(FanaTheme.spacing.md)
-                ) {
-                    SectionHeader(
-                        title = "Masuk ke Toko Anda",
-                        subtitle = "Gunakan email dan kata sandi yang sudah terdaftar"
-                    )
-
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                     OutlinedTextField(
                         value = detail.email,
                         onValueChange = { viewModel.updateLoginState(detail.copy(email = it)) },
                         label = { Text("Alamat Email") },
-                        placeholder = { Text("Contoh: warungbudi@gmail.com") },
+                        placeholder = { Text("owner@fanapos.local") },
                         leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
                         isError = emailFormatInvalid,
                         supportingText = if (emailFormatInvalid) {
@@ -214,7 +181,8 @@ fun HalamanLogin(
                         } else null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         singleLine = true,
-                        shape = RoundedCornerShape(FanaTheme.spacing.pillRadius),
+                        shape = RoundedCornerShape(spacing.pillRadius),
+                        colors = inputColors,
                         textStyle = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -223,7 +191,7 @@ fun HalamanLogin(
                         value = detail.password,
                         onValueChange = { viewModel.updateLoginState(detail.copy(password = it)) },
                         label = { Text("Kata Sandi") },
-                        placeholder = { Text("Masukkan kata sandi Anda") },
+                        placeholder = { Text("Masukkan kata sandi") },
                         leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                         trailingIcon = {
                             IconButton(onClick = { passwordVisible = !passwordVisible }) {
@@ -235,81 +203,62 @@ fun HalamanLogin(
                         },
                         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         singleLine = true,
-                        shape = RoundedCornerShape(FanaTheme.spacing.pillRadius),
+                        shape = RoundedCornerShape(spacing.pillRadius),
+                        colors = inputColors,
                         textStyle = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-            }
 
-            TextButton(
-                onClick = { showServerDialog = true },
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            ) {
-                Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "Pengaturan Alamat Server",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-
-    if (showServerDialog) {
-        var urlInput by remember(statusSesi.serverUrl) { mutableStateOf(statusSesi.serverUrl) }
-        AlertDialog(
-            onDismissRequest = { showServerDialog = false },
-            title = { Text("Pengaturan Alamat Server", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(FanaTheme.spacing.sm)) {
-                    Text(
-                        text = "Pilih tujuan server backend atau ketik alamatnya (akhiri dengan /api/).",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    OutlinedTextField(
-                        value = urlInput,
-                        onValueChange = { urlInput = it },
-                        label = { Text("Alamat Server") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(FanaTheme.spacing.pillRadius),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(FanaTheme.spacing.xs)) {
-                        OutlinedButton(
-                            onClick = { urlInput = "http://10.0.2.2:3001/api/" },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Emulator Lokal", maxLines = 1)
-                        }
-                        OutlinedButton(
-                            onClick = { urlInput = "http://localhost:3001/api/" },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("HP USB / Lokal", maxLines = 1)
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    Button(
+                        onClick = {
+                            coroutineScope.launch {
+                                if (viewModel.login()) {
+                                    onLoginSuccess()
+                                }
+                            }
+                        },
+                        enabled = !viewModel.isLoading,
+                        interactionSource = loginInteraction,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(spacing.primaryButtonHeight)
+                            .pressScale(loginInteraction),
+                        shape = RoundedCornerShape(spacing.pillRadius)
+                    ) {
+                        if (viewModel.isLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                strokeWidth = 2.5.dp
+                            )
+                        } else {
+                            Text(
+                                text = "Masuk",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.updateServerUrl(urlInput)
-                        showServerDialog = false
-                    },
-                    shape = RoundedCornerShape(FanaTheme.spacing.pillRadius),
-                    modifier = Modifier.height(FanaTheme.spacing.minTouchTarget)
-                ) {
-                    Text(stringResource(R.string.btn_simpan))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showServerDialog = false }) {
-                    Text(stringResource(R.string.btn_batal))
+
+                    TextButton(
+                        onClick = {
+                            viewModel.clearPesan()
+                            onNavigateToRegister()
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(spacing.minTouchTarget)
+                    ) {
+                        Text(
+                            text = "Daftar Akun Toko Baru",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
                 }
             }
-        )
+        }
     }
 }
 
@@ -323,6 +272,8 @@ fun HalamanRegister(
     var passwordVisible by remember { mutableStateOf(false) }
     val detail = viewModel.uiStateRegister.detailRegister
     val registerInteraction = remember { MutableInteractionSource() }
+    val spacing = FanaTheme.spacing
+    val semantic = FanaTheme.colors
 
     val namaErr = detail.namaLengkap.isNotBlank() && detail.namaLengkap.trim().length < 2
     val usahaErr = detail.namaUsaha.isNotBlank() && detail.namaUsaha.trim().length < 2
@@ -358,9 +309,9 @@ fun HalamanRegister(
                     interactionSource = registerInteraction,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(FanaTheme.spacing.primaryButtonHeight)
+                        .height(spacing.primaryButtonHeight)
                         .pressScale(registerInteraction),
-                    shape = RoundedCornerShape(FanaTheme.spacing.pillRadius)
+                    shape = RoundedCornerShape(spacing.pillRadius)
                 ) {
                     if (viewModel.isLoading) {
                         CircularProgressIndicator(
@@ -380,8 +331,8 @@ fun HalamanRegister(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(FanaTheme.spacing.md),
-            verticalArrangement = Arrangement.spacedBy(FanaTheme.spacing.sm)
+                .padding(spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
             SectionHeader(
                 title = "Buat Akun Toko Baru",
@@ -395,16 +346,16 @@ fun HalamanRegister(
             }
 
             Card(
-                shape = RoundedCornerShape(FanaTheme.spacing.cardRadius),
+                shape = RoundedCornerShape(spacing.cardRadius),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, FanaTheme.colors.outlineSubtle)
+                border = BorderStroke(1.dp, semantic.outlineSubtle)
             ) {
                 Column(
-                    modifier = Modifier.padding(FanaTheme.spacing.md),
-                    verticalArrangement = Arrangement.spacedBy(FanaTheme.spacing.sm)
+                    modifier = Modifier.padding(spacing.md),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
                     Text("Daftar Sebagai:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(FanaTheme.spacing.xs)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                         listOf("Pemilik UMKM", "Kasir").forEach { roleOption ->
                             FilterChip(
                                 selected = detail.role == roleOption,
@@ -425,7 +376,7 @@ fun HalamanRegister(
                             { Text("Minimal 2 karakter") }
                         } else null,
                         singleLine = true,
-                        shape = RoundedCornerShape(FanaTheme.spacing.pillRadius),
+                        shape = RoundedCornerShape(spacing.pillRadius),
                         textStyle = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -441,7 +392,7 @@ fun HalamanRegister(
                             { Text("Minimal 2 karakter") }
                         } else null,
                         singleLine = true,
-                        shape = RoundedCornerShape(FanaTheme.spacing.pillRadius),
+                        shape = RoundedCornerShape(spacing.pillRadius),
                         textStyle = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -459,7 +410,7 @@ fun HalamanRegister(
                             } else null,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                             singleLine = true,
-                            shape = RoundedCornerShape(FanaTheme.spacing.pillRadius),
+                            shape = RoundedCornerShape(spacing.pillRadius),
                             textStyle = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -477,7 +428,7 @@ fun HalamanRegister(
                         } else null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         singleLine = true,
-                        shape = RoundedCornerShape(FanaTheme.spacing.pillRadius),
+                        shape = RoundedCornerShape(spacing.pillRadius),
                         textStyle = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -501,7 +452,7 @@ fun HalamanRegister(
                         } else null,
                         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         singleLine = true,
-                        shape = RoundedCornerShape(FanaTheme.spacing.pillRadius),
+                        shape = RoundedCornerShape(spacing.pillRadius),
                         textStyle = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -517,7 +468,7 @@ fun HalamanRegister(
                         } else null,
                         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         singleLine = true,
-                        shape = RoundedCornerShape(FanaTheme.spacing.pillRadius),
+                        shape = RoundedCornerShape(spacing.pillRadius),
                         textStyle = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.fillMaxWidth()
                     )

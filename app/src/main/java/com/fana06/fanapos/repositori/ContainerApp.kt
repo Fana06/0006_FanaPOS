@@ -8,10 +8,12 @@ import com.fana06.fanapos.apiservice.ServiceApiFanaPos
 import com.fana06.fanapos.apiservice.TokenAuthenticator
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import kotlinx.serialization.json.Json
+import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 interface ContainerApp {
@@ -37,11 +39,30 @@ class DefaultContainerApp(context: Context) : ContainerApp {
         coerceInputValues = true
     }
 
+    /**
+     * Mencoba localhost (adb reverse untuk HP fisik/emulator) terlebih dahulu, lalu
+     * otomatis beralih ke 10.0.2.2 (emulator standar) jika localhost belum di-reverse.
+     */
+    private val localFallbackInterceptor = Interceptor { chain ->
+        val original = chain.request()
+        try {
+            chain.proceed(original)
+        } catch (ex: IOException) {
+            if (original.url.host == "localhost") {
+                val fallbackUrl = original.url.newBuilder().host("10.0.2.2").build()
+                chain.proceed(original.newBuilder().url(fallbackUrl).build())
+            } else {
+                throw ex
+            }
+        }
+    }
+
     private val rawClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .writeTimeout(20, TimeUnit.SECONDS)
+            .addInterceptor(localFallbackInterceptor)
             .build()
     }
 
@@ -58,6 +79,7 @@ class DefaultContainerApp(context: Context) : ContainerApp {
             .readTimeout(20, TimeUnit.SECONDS)
             .writeTimeout(20, TimeUnit.SECONDS)
             .addInterceptor(AuthInterceptor(sessionManager))
+            .addInterceptor(localFallbackInterceptor)
             .addInterceptor(loggingInterceptor)
             .authenticator(TokenAuthenticator(sessionManager, rawClient, jsonConfig))
             .build()

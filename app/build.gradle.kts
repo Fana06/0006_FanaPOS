@@ -18,12 +18,12 @@ android {
         versionName = "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:3001/api/\"")
+        buildConfigField("String", "BASE_URL", "\"http://localhost:3001/api/\"")
     }
 
     buildTypes {
         debug {
-            buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:3001/api/\"")
+            buildConfigField("String", "BASE_URL", "\"http://localhost:3001/api/\"")
         }
         release {
             optimization {
