@@ -44,11 +44,11 @@ Repository ini disusun sesuai **SRS FanaPOS v0.2**, **Pedoman Project Akhir Peng
 |---:|---|---|---|
 | 1 | Registrasi, Login, JWT Access & Refresh Token | Selesai | `HalamanAuth`, `AuthViewModel`, `AuthInterceptor`, `TokenAuthenticator` |
 | 2 | Role-Based UI (`Pemilik UMKM` & `Kasir`) | Selesai | Pembatasan aksi & navigasi berbasis `role` di UI & API |
-| 3 | Menu Utama & Ringkasan Usaha | Selesai | `HalamanHome`, `HomeViewModel`, tombol 2x2 ramah segala usia |
+| 3 | Menu Utama & Ringkasan Usaha | Selesai | `HalamanHome`, `HomeViewModel`, ringkasan hari ini/bulan ini, pull-to-refresh, stok menipis, & grid menu |
 | 4 | Kelompok Barang / Kategori (CRUDS) | Selesai | `HalamanKategori`, `KategoriViewModel` (Create, Read, Update, Delete, Search) |
 | 5 | Barang & Stok + Foto Lokal (CRUDS) | Selesai | `HalamanProduk`, `HalamanEntryProduk`, `HalamanDetailProduk`, `HalamanEditProduk` |
-| 6 | Kasir / Transaksi Penjualan | Selesai | `HalamanKasir`, `KasirViewModel`, nominal tunai cepat & QRIS, validasi stok |
-| 7 | Riwayat & Detail Nota + Nota PDF (CRUDS) | Selesai | `HalamanRiwayat`, `HalamanDetailTransaksi`, `LocalFileStorage` (PDF Open & Share) |
+| 6 | Kasir / Transaksi Penjualan | Selesai | `HalamanKasir`, `KasirViewModel`, `Uang Pas` & nominal cepat (`Tunai`/`QRIS`/`Transfer`), kembalian besar, validasi stok |
+| 7 | Riwayat & Detail Nota + Nota PDF (CRUDS) | Selesai | `HalamanRiwayat`, `HalamanDetailTransaksi`, `LocalFileStorage` (daftar PDF tersimpan, Open & Share) |
 | 8 | Catatan Uang Masuk/Keluar (CRUDS) | Selesai | `HalamanKeuangan`, `HalamanEntryKeuangan`, `HalamanEditKeuangan` |
 | 9 | Laporan Penjualan & Laba | Selesai | `HalamanLaporan`, `LaporanViewModel` (Hari Ini, 7 Hari, Bulan Ini, Semua) |
 | 10 | Unit Testing MVVM & Mapping | Selesai | `MainDispatcherRule`, `FakeRepositories`, `MappingTest`, dan test ViewModel |
