@@ -1,7 +1,6 @@
 package com.fana06.fanapos.view
 
 import android.app.Activity
-import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,10 +8,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,27 +28,32 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PointOfSale
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -62,28 +67,32 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fana06.fanapos.modeldata.DataDashboard
+import com.fana06.fanapos.modeldata.DataTransaksi
 import com.fana06.fanapos.modeldata.DataUser
-import com.fana06.fanapos.repositori.LocalFileStorage
-import com.fana06.fanapos.ui.theme.EmeraldDark
-import com.fana06.fanapos.ui.theme.EmeraldPrimary
 import com.fana06.fanapos.ui.theme.FanaTheme
-import com.fana06.fanapos.ui.theme.MintInk
 import com.fana06.fanapos.ui.theme.tabular
 import com.fana06.fanapos.utils.Formatters
 import com.fana06.fanapos.viewmodel.HomeViewModel
 import com.fana06.fanapos.viewmodel.PenyediaViewModel
 import com.fana06.fanapos.viewmodel.StatusUiHome
-import kotlin.math.roundToInt
 
+private data class HomeMenuItem(
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val bgColor: Color,
+    val fgColor: Color,
+    val onClick: () -> Unit
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HalamanHome(
     user: DataUser?,
@@ -98,12 +107,13 @@ fun HalamanHome(
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = viewModel(factory = PenyediaViewModel.Factory)
 ) {
-    val context = LocalContext.current
     val view = LocalView.current
     val isOwner = (user?.role ?: "Pemilik UMKM") == "Pemilik UMKM"
+    var showProfileMenu by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
     var showGuideDialog by remember { mutableStateOf(false) }
-    var savedReceipts by remember { mutableStateOf(LocalFileStorage.listSavedReceipts(context)) }
+    var isRefreshing by remember { mutableStateOf(false) }
+
     val primaryKasirInteraction = remember { MutableInteractionSource() }
     val semantic = FanaTheme.colors
     val spacing = FanaTheme.spacing
@@ -124,7 +134,12 @@ fun HalamanHome(
         if (isOwner) {
             viewModel.loadDashboard()
         }
-        savedReceipts = LocalFileStorage.listSavedReceipts(context)
+    }
+
+    LaunchedEffect(viewModel.statusUiHome) {
+        if (viewModel.statusUiHome !is StatusUiHome.Loading) {
+            isRefreshing = false
+        }
     }
 
     Scaffold(
@@ -134,7 +149,7 @@ fun HalamanHome(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(EmeraldPrimary)
+                    .background(semantic.heroStart)
                     .windowInsetsPadding(WindowInsets.statusBars)
             )
         },
@@ -145,7 +160,7 @@ fun HalamanHome(
                     interactionSource = primaryKasirInteraction,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(spacing.primaryButtonHeight)
+                        .defaultMinSize(minHeight = spacing.primaryButtonHeight)
                         .pressScale(primaryKasirInteraction),
                     shape = RoundedCornerShape(spacing.pillRadius)
                 ) {
@@ -160,373 +175,251 @@ fun HalamanHome(
             }
         }
     ) { innerPadding ->
-        val dash = (viewModel.statusUiHome as? StatusUiHome.Success)?.dashboard
+        val dashboardSuccess = (viewModel.statusUiHome as? StatusUiHome.Success)?.dashboard
 
-        LazyColumn(
+        val menuItems = remember(isOwner) {
+            buildList {
+                add(
+                    HomeMenuItem(
+                        title = "Barang",
+                        subtitle = "Daftar & ubah stok",
+                        icon = Icons.Default.Inventory2,
+                        bgColor = semantic.infoContainer,
+                        fgColor = semantic.info,
+                        onClick = navigateToProduk
+                    )
+                )
+                add(
+                    HomeMenuItem(
+                        title = "Kelompok",
+                        subtitle = "Kategori barang",
+                        icon = Icons.Default.Category,
+                        bgColor = semantic.menuCategoryBg,
+                        fgColor = semantic.menuCategoryFg,
+                        onClick = navigateToKategori
+                    )
+                )
+                add(
+                    HomeMenuItem(
+                        title = "Nota",
+                        subtitle = "Riwayat & cetak PDF",
+                        icon = Icons.AutoMirrored.Filled.ReceiptLong,
+                        bgColor = semantic.warningContainer,
+                        fgColor = semantic.warning,
+                        onClick = navigateToRiwayat
+                    )
+                )
+                if (isOwner) {
+                    add(
+                        HomeMenuItem(
+                            title = "Catat Uang",
+                            subtitle = "Masuk & keluar kas",
+                            icon = Icons.Default.AccountBalanceWallet,
+                            bgColor = semantic.successContainer,
+                            fgColor = semantic.success,
+                            onClick = navigateToKeuangan
+                        )
+                    )
+                    add(
+                        HomeMenuItem(
+                            title = "Laporan",
+                            subtitle = "Rekap usaha toko",
+                            icon = Icons.Default.Assessment,
+                            bgColor = semantic.menuReportBg,
+                            fgColor = semantic.menuReportFg,
+                            onClick = navigateToLaporan
+                        )
+                    )
+                }
+            }
+        }
+
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                if (isOwner) {
+                    isRefreshing = true
+                    viewModel.loadDashboard()
+                }
+            },
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                .padding(innerPadding)
         ) {
-            // Zona Header Emerald-Mint: Identitas toko, angka hero hari ini, dan dock aksi kasir cepat
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(EmeraldPrimary, EmeraldDark)
-                            )
-                        )
-                ) {
-                    Column {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = spacing.md, vertical = spacing.sm),
-                            verticalArrangement = Arrangement.spacedBy(spacing.md)
-                        ) {
-                            // Top Identity Row
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = user?.namaUsaha?.ifBlank { "Toko FanaPOS" } ?: "Toko FanaPOS",
-                                        style = MaterialTheme.typography.titleLarge,
-                                        color = Color.White,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "${user?.namaLengkap ?: "Pengguna"} • ${user?.role ?: "Pemilik UMKM"}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color.White.copy(alpha = 0.9f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    if (isOwner) {
-                                        HeaderCircleIcon(
-                                            icon = Icons.Default.Refresh,
-                                            description = "Perbarui dashboard",
-                                            onClick = {
-                                                viewModel.loadDashboard()
-                                                savedReceipts = LocalFileStorage.listSavedReceipts(context)
-                                            }
-                                        )
-                                    }
-                                    HeaderCircleIcon(
-                                        icon = Icons.AutoMirrored.Filled.HelpOutline,
-                                        description = "Panduan singkat",
-                                        onClick = { showGuideDialog = true }
-                                    )
-                                    HeaderCircleIcon(
-                                        icon = Icons.AutoMirrored.Filled.ExitToApp,
-                                        description = "Keluar akun",
-                                        onClick = { showLogoutConfirm = true }
-                                    )
-                                }
-                            }
-
-                            // Hero Numbers (FontWeight.Normal + tabular; reserve space during load to avoid layout jump)
-                            if (isOwner) {
-                                val heroSales = dash?.let { Formatters.formatRupiah(it.penjualanHariIni) } ?: "Rp ..."
-                                val heroProfit = dash?.let { Formatters.formatRupiah(it.labaBulanIni) } ?: "Rp ..."
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.Bottom
-                                ) {
-                                    Column(modifier = Modifier.weight(1.2f)) {
-                                        Text(
-                                            text = "Penjualan Hari Ini",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = Color.White.copy(alpha = 0.9f)
-                                        )
-                                        Text(
-                                            text = heroSales,
-                                            style = MaterialTheme.typography.displaySmall.tabular(),
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        horizontalAlignment = Alignment.End
-                                    ) {
-                                        Text(
-                                            text = "Untung Bulan Ini",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = Color.White.copy(alpha = 0.9f)
-                                        )
-                                        Text(
-                                            text = heroProfit,
-                                            style = MaterialTheme.typography.headlineMedium.tabular(),
-                                            fontWeight = FontWeight.Bold,
-                                            color = MintInk,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            } else {
-                                Column {
-                                    Text(
-                                        text = "Mode Kasir Aktif",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = Color.White
-                                    )
-                                    Text(
-                                        text = "Pilih menu di bawah untuk melayani pembeli atau cek nota.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color.White.copy(alpha = 0.88f)
-                                    )
-                                }
-                            }
-
-                            // White Quick Action Dock inside Top Zone (single container layer, no nested boxes)
-                            Surface(
-                                shape = RoundedCornerShape(spacing.cardRadius),
-                                color = MaterialTheme.colorScheme.surface,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = spacing.xs, vertical = spacing.sm),
-                                    horizontalArrangement = Arrangement.SpaceEvenly
-                                ) {
-                                    QuickPosAction(
-                                        label = "Kasir",
-                                        icon = Icons.Default.PointOfSale,
-                                        iconTint = EmeraldDark,
-                                        circleColor = semantic.successContainer,
-                                        onClick = navigateToKasir,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    QuickPosAction(
-                                        label = "Barang",
-                                        icon = Icons.Default.Inventory2,
-                                        iconTint = semantic.info,
-                                        circleColor = semantic.infoContainer,
-                                        onClick = navigateToProduk,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    if (isOwner) {
-                                        QuickPosAction(
-                                            label = "Catat Uang",
-                                            icon = Icons.Default.AccountBalanceWallet,
-                                            iconTint = EmeraldPrimary,
-                                            circleColor = semantic.successContainer,
-                                            onClick = navigateToKeuangan,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        QuickPosAction(
-                                            label = "Laporan",
-                                            icon = Icons.Default.Assessment,
-                                            iconTint = semantic.warning,
-                                            circleColor = semantic.warningContainer,
-                                            onClick = navigateToLaporan,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    } else {
-                                        QuickPosAction(
-                                            label = "Kelompok",
-                                            icon = Icons.Default.Category,
-                                            iconTint = semantic.warning,
-                                            circleColor = semantic.warningContainer,
-                                            onClick = navigateToKategori,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        QuickPosAction(
-                                            label = "Daftar Nota",
-                                            icon = Icons.AutoMirrored.Filled.ReceiptLong,
-                                            iconTint = EmeraldPrimary,
-                                            circleColor = semantic.successContainer,
-                                            onClick = navigateToRiwayat,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                }
-                            }
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(spacing.md)
+            ) {
+                // 1. Header: Nama toko, penjualan hari ini + jumlah pembeli & rata-rata belanja, serta menu profil
+                item {
+                    HeaderRingkasanHariIni(
+                        user = user,
+                        isOwner = isOwner,
+                        dashboard = dashboardSuccess,
+                        showProfileMenu = showProfileMenu,
+                        onToggleProfileMenu = { showProfileMenu = it },
+                        onOpenGuide = {
+                            showProfileMenu = false
+                            showGuideDialog = true
+                        },
+                        onRequestLogout = {
+                            showProfileMenu = false
+                            showLogoutConfirm = true
                         }
+                    )
+                }
 
-                        // Curved top lip transitioning to the light operational canvas
-                        Surface(
-                            color = MaterialTheme.colorScheme.background,
-                            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                // 2. Peringatan stok menipis: baris ringkas di bawah header (sembunyikan jika stok aman)
+                if (isOwner && dashboardSuccess != null && dashboardSuccess.jumlahStokMenipis > 0) {
+                    item {
+                        PeringatanStokBar(
+                            jumlahMenipis = dashboardSuccess.jumlahStokMenipis,
+                            onClick = navigateToProduk,
+                            modifier = Modifier.padding(horizontal = spacing.md)
+                        )
+                    }
+                }
+
+                // Kondisi Loading / Error awal untuk Pemilik UMKM
+                if (isOwner && viewModel.statusUiHome is StatusUiHome.Loading && dashboardSuccess == null) {
+                    item {
+                        Card(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(20.dp)
-                        ) {}
+                                .padding(horizontal = spacing.md)
+                                .height(160.dp),
+                            shape = RoundedCornerShape(spacing.cardRadius),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(1.dp, semantic.outlineSubtle),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                        ) {
+                            LoadingScreen(message = "Mengambil ringkasan penjualan hari ini...")
+                        }
                     }
-                }
-            }
-
-            // Secondary POS Navigation Strip (for Owner so Kategori & Riwayat Nota stay 1 tap away)
-            if (isOwner) {
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = spacing.md),
-                        horizontalArrangement = Arrangement.spacedBy(spacing.xs)
-                    ) {
-                        SecondaryNavChip(
-                            label = "Kelompok Barang",
-                            icon = Icons.Default.Category,
-                            onClick = navigateToKategori,
-                            modifier = Modifier.weight(1f)
-                        )
-                        SecondaryNavChip(
-                            label = "Daftar Nota",
-                            icon = Icons.AutoMirrored.Filled.ReceiptLong,
-                            onClick = navigateToRiwayat,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-
-            // Dashboard States & Modular Q&A Cards
-            if (isOwner) {
-                item {
-                    FanaStateTransition(
-                        targetState = viewModel.statusUiHome,
-                        modifier = Modifier.padding(horizontal = spacing.md)
-                    ) { status ->
-                        when (status) {
-                            is StatusUiHome.Loading -> Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(220.dp),
-                                shape = RoundedCornerShape(spacing.cardRadius),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                border = BorderStroke(1.dp, semantic.outlineSubtle),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                            ) {
-                                LoadingScreen()
-                            }
-                            is StatusUiHome.Error -> ErrorScreen(
-                                pesan = status.pesan,
+                } else if (isOwner && viewModel.statusUiHome is StatusUiHome.Error) {
+                    val errMsg = (viewModel.statusUiHome as StatusUiHome.Error).pesan
+                    item {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = spacing.md),
+                            shape = RoundedCornerShape(spacing.cardRadius),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(1.dp, semantic.outlineSubtle),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                        ) {
+                            ErrorScreen(
+                                pesan = errMsg,
+                                actionHint = "Tarik layar ke bawah atau ketuk Coba Lagi untuk memuat data toko.",
                                 retryAction = viewModel::loadDashboard
                             )
-                            is StatusUiHome.Success -> {
-                                ModularDashboardGrid(
-                                    dashboard = status.dashboard,
-                                    onOpenProduk = navigateToProduk,
-                                    onOpenRiwayat = navigateToRiwayat,
-                                    onOpenDetailTransaksi = navigateToDetailTransaksi
-                                )
-                            }
                         }
                     }
                 }
-            }
 
-            if (savedReceipts.isNotEmpty()) {
+                // 3. Menu: Satu grid tunggal tanpa ikon Kasir
                 item {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = spacing.md),
-                        shape = RoundedCornerShape(spacing.cardRadius),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, semantic.outlineSubtle),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                    Column(
+                        modifier = Modifier.padding(horizontal = spacing.md),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
                     ) {
-                        Column(
-                            modifier = Modifier.padding(spacing.md),
-                            verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                        SectionHeader(title = "Menu Toko")
+                        MenuGrid(items = menuItems)
+                    }
+                }
+
+                // 4. Ringkasan bulan ini: satu kartu (masuk − keluar = untung, tanpa persentase)
+                if (isOwner && dashboardSuccess != null) {
+                    item {
+                        KartuRingkasanBulanIni(
+                            dashboard = dashboardSuccess,
+                            modifier = Modifier.padding(horizontal = spacing.md)
+                        )
+                    }
+                }
+
+                // 5. Penjualan terakhir: jam, total, dan metode bayar utama; kode nota sekunder; badge hanya batal
+                if (isOwner && dashboardSuccess != null) {
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = spacing.md),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                            SectionHeader(
+                                title = "Penjualan Terakhir",
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(
+                                onClick = navigateToRiwayat,
+                                color = Color.Transparent,
+                                modifier = Modifier.defaultMinSize(minHeight = spacing.minTouchTarget)
                             ) {
-                                Text(
-                                    text = "Nota PDF Tersimpan di HP",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "${savedReceipts.size} file",
-                                    style = MaterialTheme.typography.titleMedium.tabular(),
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            HorizontalDivider(color = semantic.outlineSubtle)
-                            savedReceipts.take(3).forEach { file ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                Box(
+                                    modifier = Modifier.padding(horizontal = spacing.xs),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Icon(
-                                            Icons.Default.PictureAsPdf,
-                                            contentDescription = null,
-                                            tint = semantic.danger,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            file.name,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    TextButton(
-                                        onClick = {
-                                            LocalFileStorage.openPdf(context, file).onFailure {
-                                                Toast.makeText(context, "Pasang aplikasi PDF di perangkat", Toast.LENGTH_SHORT).show()
-                                            }
-                                        }
-                                    ) {
-                                        Text("Buka")
-                                    }
+                                    Text(
+                                        text = "Lihat Semua",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
                                 }
                             }
                         }
                     }
+
+                    if (dashboardSuccess.transaksiTerbaru.isEmpty()) {
+                        item {
+                            EmptyStateBox(
+                                title = "Belum ada penjualan hari ini",
+                                subtitle = "Ketuk tombol Buka Kasir di bawah untuk mulai mencatat belanja pembeli.",
+                                icon = Icons.Default.PointOfSale,
+                                modifier = Modifier.padding(horizontal = spacing.md)
+                            )
+                        }
+                    } else {
+                        items(dashboardSuccess.transaksiTerbaru, key = { it.idTransaksi }) { trx ->
+                            ItemPenjualanTerakhir(
+                                transaksi = trx,
+                                onClick = { navigateToDetailTransaksi(trx.idTransaksi) },
+                                modifier = Modifier.padding(horizontal = spacing.md)
+                            )
+                        }
+                    }
                 }
             }
-
-            item { Spacer(modifier = Modifier.height(spacing.xs)) }
         }
     }
 
     if (showGuideDialog) {
         AlertDialog(
             onDismissRequest = { showGuideDialog = false },
-            title = { Text("Panduan Cepat FanaPOS", style = MaterialTheme.typography.titleLarge) },
+            title = {
+                Text(
+                    text = "Panduan Singkat FanaPOS",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("1. Atur kategori lewat Kelompok Barang jika diperlukan.")
-                    Text("2. Tambah barang dan stok toko di menu Produk.")
-                    Text("3. Ketuk Buka Kasir saat ada pembeli lalu selesaikan pembayaran.")
-                    Text("4. Cek kas masuk, pengeluaran, dan laporan omzet di Keuangan & Laporan.")
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    Text("1. Buka menu Barang untuk melihat atau menambah stok dagangan.", style = MaterialTheme.typography.bodyMedium)
+                    Text("2. Saat ada pembeli, ketuk tombol Buka Kasir (Jual Barang) di bawah.", style = MaterialTheme.typography.bodyMedium)
+                    Text("3. Tarik layar Beranda ke bawah kapan saja untuk memperbarui data penjualan.", style = MaterialTheme.typography.bodyMedium)
+                    Text("4. Buka menu Nota untuk melihat riwayat transaksi serta nota PDF tersimpan.", style = MaterialTheme.typography.bodyMedium)
                 }
             },
             confirmButton = {
                 Button(
                     onClick = { showGuideDialog = false },
                     shape = RoundedCornerShape(spacing.pillRadius),
-                    modifier = Modifier.height(spacing.minTouchTarget)
+                    modifier = Modifier.defaultMinSize(minHeight = spacing.minTouchTarget)
                 ) {
-                    Text("Mengerti")
+                    Text("Mengerti", fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -535,26 +428,34 @@ fun HalamanHome(
     if (showLogoutConfirm) {
         AlertDialog(
             onDismissRequest = { showLogoutConfirm = false },
-            title = { Text("Keluar dari Akun", style = MaterialTheme.typography.titleLarge) },
-            text = { Text("Apakah Anda yakin ingin keluar dari aplikasi?", style = MaterialTheme.typography.bodyLarge) },
+            title = {
+                Text(
+                    text = "Keluar dari Akun",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text("Anda perlu memasukkan email dan kata sandi lagi jika keluar. Lanjutkan keluar?", style = MaterialTheme.typography.bodyLarge)
+            },
             confirmButton = {
                 Button(
                     onClick = {
                         showLogoutConfirm = false
                         onLogout()
                     },
-                    shape = RoundedCornerShape(spacing.pillRadius),
-                    modifier = Modifier.height(spacing.minTouchTarget),
+                    shape = RoundedCornerShape(FanaTheme.spacing.pillRadius),
+                    modifier = Modifier.defaultMinSize(minHeight = spacing.minTouchTarget),
                     colors = ButtonDefaults.buttonColors(containerColor = semantic.danger)
                 ) {
-                    Text("Ya, Keluar")
+                    Text("Ya, Keluar", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 OutlinedButton(
                     onClick = { showLogoutConfirm = false },
-                    shape = RoundedCornerShape(spacing.pillRadius),
-                    modifier = Modifier.height(spacing.minTouchTarget)
+                    shape = RoundedCornerShape(FanaTheme.spacing.pillRadius),
+                    modifier = Modifier.defaultMinSize(minHeight = spacing.minTouchTarget)
                 ) {
                     Text("Batal")
                 }
@@ -564,440 +465,297 @@ fun HalamanHome(
 }
 
 @Composable
-private fun HeaderCircleIcon(
-    icon: ImageVector,
-    description: String,
-    onClick: () -> Unit
+private fun HeaderRingkasanHariIni(
+    user: DataUser?,
+    isOwner: Boolean,
+    dashboard: DataDashboard?,
+    showProfileMenu: Boolean,
+    onToggleProfileMenu: (Boolean) -> Unit,
+    onOpenGuide: () -> Unit,
+    onRequestLogout: () -> Unit
 ) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = Color.White.copy(alpha = 0.16f),
-        modifier = Modifier.size(44.dp)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = icon,
-                contentDescription = description,
-                tint = Color.White,
-                modifier = Modifier.size(20.dp)
+    val semantic = FanaTheme.colors
+    val spacing = FanaTheme.spacing
+    val rataRata = if (dashboard != null && dashboard.transaksiHariIni > 0) {
+        dashboard.penjualanHariIni / dashboard.transaksiHariIni
+    } else {
+        0.0
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(semantic.heroStart, semantic.heroEnd)
+                )
             )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = spacing.md, vertical = spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = user?.namaUsaha?.ifBlank { "Toko FanaPOS" } ?: "Toko FanaPOS",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = semantic.onHero,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${user?.namaLengkap ?: "Pengguna"} • ${user?.role ?: "Pemilik UMKM"}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = semantic.onHeroMuted,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Box {
+                    IconButton(
+                        onClick = { onToggleProfileMenu(true) },
+                        modifier = Modifier
+                            .size(spacing.minTouchTarget)
+                            .clip(CircleShape)
+                            .background(semantic.heroBadgeBg)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AccountCircle,
+                            contentDescription = "Menu profil, panduan, dan keluar akun",
+                            tint = semantic.onHero,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = showProfileMenu,
+                        onDismissRequest = { onToggleProfileMenu(false) }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Panduan Aplikasi", style = MaterialTheme.typography.bodyLarge) },
+                            leadingIcon = {
+                                Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, tint = semantic.info)
+                            },
+                            onClick = onOpenGuide,
+                            modifier = Modifier.defaultMinSize(minHeight = spacing.minTouchTarget)
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Keluar Akun", style = MaterialTheme.typography.bodyLarge, color = semantic.danger) },
+                            leadingIcon = {
+                                Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, tint = semantic.danger)
+                            },
+                            onClick = onRequestLogout,
+                            modifier = Modifier.defaultMinSize(minHeight = spacing.minTouchTarget)
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = semantic.heroDivider)
+
+            if (isOwner) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+                    Text(
+                        text = "Penjualan Hari Ini",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = semantic.onHeroMuted
+                    )
+                    Text(
+                        text = dashboard?.let { Formatters.formatRupiah(it.penjualanHariIni) } ?: "Rp ...",
+                        style = MaterialTheme.typography.displaySmall.tabular(),
+                        fontWeight = FontWeight.Bold,
+                        color = semantic.onHero
+                    )
+                    Text(
+                        text = if (dashboard != null) {
+                            "${dashboard.transaksiHariIni} pembeli • rata-rata belanja ${Formatters.formatRupiah(rataRata)}"
+                        } else {
+                            "Tarik layar ke bawah untuk memperbarui data"
+                        },
+                        style = MaterialTheme.typography.bodyMedium.tabular(),
+                        color = semantic.onHeroAccent
+                    )
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+                    Text(
+                        text = "Siap Melayani Pembeli",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = semantic.onHero
+                    )
+                    Text(
+                        text = "Ketuk Buka Kasir di bawah untuk mencatat penjualan baru atau pilih menu di layar.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = semantic.onHeroMuted
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun QuickPosAction(
-    label: String,
-    icon: ImageVector,
-    iconTint: Color,
-    circleColor: Color,
+private fun PeringatanStokBar(
+    jumlahMenipis: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val semantic = FanaTheme.colors
+    val spacing = FanaTheme.spacing
     val interactionSource = remember { MutableInteractionSource() }
-    Column(
+
+    Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = spacing.minTouchTarget)
             .pressScale(interactionSource)
             .clickable(
                 interactionSource = interactionSource,
                 indication = androidx.compose.material3.ripple(),
                 onClick = onClick
-            )
-            .padding(vertical = 6.dp, horizontal = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+            ),
+        shape = RoundedCornerShape(spacing.pillRadius),
+        color = semantic.warningContainer,
+        border = BorderStroke(1.dp, semantic.warning.copy(alpha = 0.45f))
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .size(44.dp)
-                .background(circleColor, CircleShape),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .padding(horizontal = spacing.md, vertical = spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
         ) {
             Icon(
-                imageVector = icon,
+                imageVector = Icons.Default.WarningAmber,
+                contentDescription = "Peringatan stok menipis",
+                tint = semantic.warning,
+                modifier = Modifier.size(22.dp)
+            )
+            Text(
+                text = "$jumlahMenipis barang hampir habis. Ketuk untuk lihat stok.",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = semantic.warning,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(21.dp)
+                tint = semantic.warning
             )
         }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center
-        )
     }
 }
 
 @Composable
-private fun SecondaryNavChip(
-    label: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
+private fun MenuGrid(items: List<HomeMenuItem>) {
+    val spacing = FanaTheme.spacing
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+        items.chunked(2).forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+            ) {
+                rowItems.forEach { item ->
+                    MenuGridTile(
+                        item = item,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (rowItems.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MenuGridTile(
+    item: HomeMenuItem,
     modifier: Modifier = Modifier
 ) {
     val semantic = FanaTheme.colors
     val spacing = FanaTheme.spacing
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(spacing.pillRadius),
-        color = MaterialTheme.colorScheme.surface,
+    val interactionSource = remember { MutableInteractionSource() }
+
+    Card(
+        modifier = modifier
+            .defaultMinSize(minHeight = spacing.minTouchTarget)
+            .pressScale(interactionSource)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = item.onClick
+            ),
+        shape = RoundedCornerShape(spacing.cardRadius),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, semantic.outlineSubtle),
-        modifier = modifier.height(spacing.minTouchTarget)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = spacing.xs),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .background(item.bgColor, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = item.icon,
+                    contentDescription = null,
+                    tint = item.fgColor,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = item.subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
 
-/**
- * Grid modular padat: setiap kartu menjawab 1 pertanyaan spesifik dengan
- * 1 angka utama (FontWeight.Normal + tabular) dan 1 visual ringkas (meter, grafik bar, atau mini list).
- */
 @Composable
-private fun ModularDashboardGrid(
+private fun KartuRingkasanBulanIni(
     dashboard: DataDashboard,
-    onOpenProduk: () -> Unit,
-    onOpenRiwayat: () -> Unit,
-    onOpenDetailTransaksi: (Int) -> Unit
+    modifier: Modifier = Modifier
 ) {
     val semantic = FanaTheme.colors
     val spacing = FanaTheme.spacing
+    val untung = dashboard.pemasukanBulanIni - dashboard.pengeluaranBulanIni
+    val untungColor = if (untung >= 0) semantic.success else semantic.danger
 
-    val totalArus = (dashboard.pemasukanBulanIni + dashboard.pengeluaranBulanIni).coerceAtLeast(1.0)
-    val masukRatio = (dashboard.pemasukanBulanIni / totalArus).toFloat().coerceIn(0f, 1f)
-    val keluarPct = if (dashboard.pemasukanBulanIni > 0) {
-        ((dashboard.pengeluaranBulanIni / dashboard.pemasukanBulanIni) * 100).roundToInt().coerceIn(0, 100)
-    } else 0
-    val safeCount = (dashboard.totalProduk - dashboard.jumlahStokMenipis).coerceAtLeast(0)
-    val safeRatio = if (dashboard.totalProduk > 0) {
-        (safeCount.toFloat() / dashboard.totalProduk.toFloat()).coerceIn(0f, 1f)
-    } else 1f
-    val rataNota = if (dashboard.transaksiHariIni > 0) {
-        dashboard.penjualanHariIni / dashboard.transaksiHariIni
-    } else 0.0
-
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-        // Baris 1: 2 Card Modular (Uang Masuk & Uang Keluar)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
-        ) {
-            ModularStatCard(
-                title = "Uang Masuk Bulan Ini",
-                mainNumber = Formatters.formatRupiah(dashboard.pemasukanBulanIni),
-                modifier = Modifier.weight(1f)
-            ) {
-                DualSegmentMeter(
-                    primaryRatio = masukRatio,
-                    primaryColor = semantic.success,
-                    trackColor = semantic.dangerContainer
-                )
-                Text(
-                    text = "${(masukRatio * 100).roundToInt()}% dari total arus kas",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            ModularStatCard(
-                title = "Uang Keluar Bulan Ini",
-                mainNumber = Formatters.formatRupiah(dashboard.pengeluaranBulanIni),
-                modifier = Modifier.weight(1f)
-            ) {
-                DualSegmentMeter(
-                    primaryRatio = (keluarPct / 100f).coerceIn(0f, 1f),
-                    primaryColor = semantic.danger,
-                    trackColor = semantic.surfaceSubtle
-                )
-                Text(
-                    text = if (dashboard.pemasukanBulanIni > 0) "$keluarPct% dari uang masuk" else "Belum ada pengeluaran",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        // Baris 2: 2 Card Modular (Stok Barang & Rata-rata Belanja + Mini Chart)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
-        ) {
-            ModularStatCard(
-                title = "Stok Barang Toko",
-                mainNumber = "${dashboard.totalProduk} barang",
-                modifier = Modifier.weight(1f)
-            ) {
-                DualSegmentMeter(
-                    primaryRatio = safeRatio,
-                    primaryColor = semantic.success,
-                    trackColor = semantic.warning.copy(alpha = 0.35f)
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "$safeCount aman",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = EmeraldDark
-                    )
-                    Text(
-                        text = "${dashboard.jumlahStokMenipis} tipis",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (dashboard.jumlahStokMenipis > 0) semantic.warning else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            ModularStatCard(
-                title = "Rata-rata Belanja",
-                mainNumber = Formatters.formatRupiah(rataNota),
-                modifier = Modifier.weight(1f)
-            ) {
-                val realBars = dashboard.transaksiTerbaru.take(4).reversed().map { it.totalHarga }
-                val isSample = realBars.isEmpty()
-                val barRatios: List<Pair<Float, Boolean>> = if (isSample) {
-                    listOf(0.45f to false, 0.72f to false, 0.58f to false, 0.90f to false)
-                } else {
-                    val maxBar = realBars.maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
-                    val paddedEmpty = List((4 - realBars.size).coerceAtLeast(0)) { 0.16f to false }
-                    val realPairs = realBars.map { (it / maxBar).toFloat().coerceIn(0.22f, 1f) to true }
-                    paddedEmpty + realPairs
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(22.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    barRatios.forEachIndexed { idx, (ratio, isReal) ->
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight(ratio)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(
-                                    when {
-                                        !isReal -> semantic.surfaceSubtle
-                                        idx == barRatios.lastIndex -> EmeraldPrimary
-                                        else -> EmeraldPrimary.copy(alpha = 0.4f)
-                                    }
-                                )
-                        )
-                    }
-                }
-                Text(
-                    text = if (isSample) "Data contoh (0 pembeli)" else "${dashboard.transaksiHariIni} pembeli hari ini",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        // Card 5: Daftar Barang Hampir Habis
-        Card(
-            shape = RoundedCornerShape(spacing.cardRadius),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, semantic.outlineSubtle),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(spacing.md),
-                verticalArrangement = Arrangement.spacedBy(spacing.xs)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "Barang Hampir Habis",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "${dashboard.jumlahStokMenipis} barang perlu restok",
-                            style = MaterialTheme.typography.titleLarge.tabular(),
-                            fontWeight = FontWeight.Bold,
-                            color = if (dashboard.jumlahStokMenipis > 0) semantic.warning else EmeraldDark
-                        )
-                    }
-                    TextButton(onClick = onOpenProduk) {
-                        Text("Atur Stok", style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-
-                if (dashboard.produkStokMenipis.isNotEmpty()) {
-                    HorizontalDivider(color = semantic.outlineSubtle)
-                    dashboard.produkStokMenipis.take(3).forEach { prod ->
-                        val meter = (prod.stok / 10f).coerceIn(0.08f, 1f)
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = prod.namaProduk,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = "Sisa ${prod.stok} ${prod.satuan}",
-                                    style = MaterialTheme.typography.labelMedium.tabular(),
-                                    color = if (prod.stok <= 0) semantic.danger else semantic.warning
-                                )
-                            }
-                            DualSegmentMeter(
-                                primaryRatio = meter,
-                                primaryColor = if (prod.stok <= 0) semantic.danger else semantic.warning,
-                                trackColor = semantic.surfaceSubtle
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Card 6: Penjualan Terakhir
-        Card(
-            shape = RoundedCornerShape(spacing.cardRadius),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, semantic.outlineSubtle),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(spacing.md),
-                verticalArrangement = Arrangement.spacedBy(spacing.xs)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "Penjualan Terakhir",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "${dashboard.transaksiTerbaru.size} nota terbaru",
-                            style = MaterialTheme.typography.titleLarge.tabular(),
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    TextButton(onClick = onOpenRiwayat) {
-                        Text("Lihat Semua", style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-
-                if (dashboard.transaksiTerbaru.isEmpty()) {
-                    HorizontalDivider(color = semantic.outlineSubtle)
-                    Text(
-                        text = "Belum ada penjualan tercatat. Ketuk tombol Buka Kasir di bawah untuk mulai berjualan.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    HorizontalDivider(color = semantic.outlineSubtle)
-                    dashboard.transaksiTerbaru.take(4).forEachIndexed { index, trx ->
-                        val isBatal = trx.status == "dibatalkan"
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { onOpenDetailTransaksi(trx.idTransaksi) }
-                                .padding(vertical = 6.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = trx.kodeTransaksi,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "${Formatters.formatDateTime(trx.tanggal)} (${trx.metodeBayar})",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(
-                                    text = Formatters.formatRupiah(trx.totalHarga),
-                                    style = MaterialTheme.typography.titleSmall.tabular(),
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isBatal) semantic.danger else EmeraldDark
-                                )
-                                StatusBadge(
-                                    text = if (isBatal) "Batal" else "Selesai",
-                                    tone = if (isBatal) StatusTone.DANGER else StatusTone.SUCCESS
-                                )
-                            }
-                        }
-                        if (index < dashboard.transaksiTerbaru.take(4).lastIndex) {
-                            HorizontalDivider(color = semantic.outlineSubtle)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ModularStatCard(
-    title: String,
-    mainNumber: String,
-    modifier: Modifier = Modifier,
-    visual: @Composable () -> Unit
-) {
-    val semantic = FanaTheme.colors
-    val spacing = FanaTheme.spacing
     Card(
-        modifier = modifier,
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(spacing.cardRadius),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, semantic.outlineSubtle),
@@ -1006,49 +764,160 @@ private fun ModularStatCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
             Text(
-                text = title,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = mainNumber,
-                style = MaterialTheme.typography.headlineMedium.tabular(),
+                text = "Ringkasan Bulan Ini",
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = MaterialTheme.colorScheme.onSurface
             )
-            visual()
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Uang Masuk",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = Formatters.formatRupiah(dashboard.pemasukanBulanIni),
+                    style = MaterialTheme.typography.titleSmall.tabular(),
+                    fontWeight = FontWeight.SemiBold,
+                    color = semantic.success
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Uang Keluar (−)",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = Formatters.formatRupiah(dashboard.pengeluaranBulanIni),
+                    style = MaterialTheme.typography.titleSmall.tabular(),
+                    fontWeight = FontWeight.SemiBold,
+                    color = semantic.danger
+                )
+            }
+
+            HorizontalDivider(color = semantic.outlineSubtle)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Untung Bulan Ini (=)",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Rumus: Masuk − Keluar = Untung",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    text = Formatters.formatRupiah(untung),
+                    style = MaterialTheme.typography.headlineMedium.tabular(),
+                    fontWeight = FontWeight.Bold,
+                    color = untungColor
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun DualSegmentMeter(
-    primaryRatio: Float,
-    primaryColor: Color,
-    trackColor: Color
+private fun ItemPenjualanTerakhir(
+    transaksi: DataTransaksi,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = Modifier
+    val semantic = FanaTheme.colors
+    val spacing = FanaTheme.spacing
+    val isBatal = transaksi.status == "dibatalkan"
+    val jam = Formatters.formatTimeOnly(transaksi.tanggal)
+    val labelJamMetode = if (jam == "-") {
+        transaksi.metodeBayar
+    } else {
+        "$jam • ${transaksi.metodeBayar}"
+    }
+    val interactionSource = remember { MutableInteractionSource() }
+
+    Card(
+        modifier = modifier
             .fillMaxWidth()
-            .height(7.dp)
-            .clip(RoundedCornerShape(100.dp))
-            .background(trackColor)
+            .defaultMinSize(minHeight = spacing.minTouchTarget)
+            .pressScale(interactionSource)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick
+            ),
+        shape = RoundedCornerShape(spacing.cardRadius),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, semantic.outlineSubtle),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        if (primaryRatio > 0f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(primaryRatio.coerceIn(0f, 1f))
-                    .background(primaryColor)
-            )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(spacing.md),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = labelJamMetode,
+                    style = MaterialTheme.typography.titleSmall.tabular(),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "${transaksi.kodeTransaksi} • ${Formatters.formatDateOnly(transaksi.tanggal)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.width(spacing.sm))
+
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = Formatters.formatRupiah(transaksi.totalHarga),
+                    style = MaterialTheme.typography.titleMedium.tabular(),
+                    fontWeight = FontWeight.Bold,
+                    color = if (isBatal) semantic.danger else semantic.success
+                )
+                if (isBatal) {
+                    StatusBadge(
+                        text = "Batal",
+                        tone = StatusTone.DANGER
+                    )
+                }
+            }
         }
     }
 }
