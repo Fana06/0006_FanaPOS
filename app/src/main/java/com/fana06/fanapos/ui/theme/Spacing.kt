@@ -6,8 +6,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Sistem jarak 4dp/8dp yang konsisten untuk hierarki visual,
- * keterbacaan segala usia, dan kenyamanan area jangkauan jempol (Thumb Zone).
+ * Sistem jarak 4dp/8dp yang konsisten untuk tampilan simple modern,
+ * keterbacaan optimal, dan kenyamanan area jangkauan jempol (Thumb Zone).
  */
 @Immutable
 data class FanaSpacing(
@@ -18,10 +18,10 @@ data class FanaSpacing(
     val lg: Dp = 20.dp,
     val xl: Dp = 24.dp,
     val xxl: Dp = 32.dp,
-    val cardRadius: Dp = 16.dp,
-    val pillRadius: Dp = 12.dp,
+    val cardRadius: Dp = 18.dp,
+    val pillRadius: Dp = 14.dp,
     val minTouchTarget: Dp = 48.dp,
-    val primaryButtonHeight: Dp = 54.dp,
+    val primaryButtonHeight: Dp = 52.dp,
     val thumbBarBottomPadding: Dp = 96.dp
 )
 

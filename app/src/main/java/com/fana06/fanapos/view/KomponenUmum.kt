@@ -144,8 +144,8 @@ fun ThumbZoneBottomBar(
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = containerColor,
-        tonalElevation = 4.dp,
-        shadowElevation = 10.dp
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
     ) {
         Column(
             modifier = Modifier
@@ -209,12 +209,12 @@ fun StatusBadge(
     Surface(
         modifier = modifier,
         color = bg,
-        shape = RoundedCornerShape(FanaTheme.spacing.xs)
+        shape = RoundedCornerShape(100.dp)
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
             color = fg,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -298,8 +298,20 @@ fun SearchBarField(
         value = query,
         onValueChange = onQueryChange,
         modifier = modifier.fillMaxWidth(),
-        placeholder = { Text(placeholder, style = MaterialTheme.typography.bodyMedium) },
-        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        placeholder = {
+            Text(
+                placeholder,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        leadingIcon = {
+            Icon(
+                Icons.Default.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
         trailingIcon = {
             AnimatedVisibility(visible = query.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
                 IconButton(onClick = { onQueryChange("") }) {
@@ -313,6 +325,7 @@ fun SearchBarField(
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = MaterialTheme.colorScheme.surface,
             unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
             unfocusedBorderColor = FanaTheme.colors.outlineSubtle
         )
     )
@@ -409,21 +422,14 @@ fun MetricCard(
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = BorderStroke(1.dp, FanaTheme.colors.outlineSubtle),
         shape = RoundedCornerShape(FanaTheme.spacing.cardRadius)
     ) {
         Column(modifier = Modifier.padding(FanaTheme.spacing.md)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .background(accentColor.copy(alpha = 0.12f), RoundedCornerShape(8.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(18.dp))
-                }
-                Spacer(modifier = Modifier.width(FanaTheme.spacing.xs))
+                Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = title,
                     style = MaterialTheme.typography.bodySmall,
@@ -432,7 +438,7 @@ fun MetricCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleMedium.tabular(),

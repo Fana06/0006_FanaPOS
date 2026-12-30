@@ -4,30 +4,33 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// Brand Palette
-val EmeraldPrimary = Color(0xFF0F766E)
-val EmeraldDark = Color(0xFF115E59)
-val EmeraldContainer = Color(0xFFCCFBF1)
-val TealSecondary = Color(0xFF0369A1)
-val TealContainer = Color(0xFFE0F2FE)
+// Brand Palette — Fresh Emerald-Mint + Clean Neutral Sheet (DESIGN.md)
+// EmeraldPrimary (#00875A) & EmeraldDark (#047857) chosen for >= 4.5:1 WCAG AA contrast with white text
+val EmeraldPrimary = Color(0xFF00875A)
+val EmeraldDark = Color(0xFF047857)
+val EmeraldBright = Color(0xFF00A878)
+val EmeraldContainer = Color(0xFFECFDF5)
+val MintInk = Color(0xFFA7F3D0)
+val TealSecondary = Color(0xFF0284C7)
+val TealContainer = Color(0xFFF0F9FF)
 
-// Semantic Status Palette
-val SuccessGreen = Color(0xFF15803D)
-val SuccessContainer = Color(0xFFDCFCE7)
-val AmberAccent = Color(0xFFB45309)
-val AmberContainer = Color(0xFFFEF3C7)
-val RoseError = Color(0xFFB91C1C)
-val RoseContainer = Color(0xFFFEE2E2)
-val InfoBlue = Color(0xFF0369A1)
-val InfoContainer = Color(0xFFE0F2FE)
+// Semantic Status Palette (functional state only)
+val SuccessGreen = Color(0xFF10B981)
+val SuccessContainer = Color(0xFFECFDF5)
+val AmberAccent = Color(0xFFD97706)
+val AmberContainer = Color(0xFFFFFBEB)
+val RoseError = Color(0xFFEF4444)
+val RoseContainer = Color(0xFFFEF2F2)
+val InfoBlue = Color(0xFF0284C7)
+val InfoContainer = Color(0xFFF0F9FF)
 
 // Neutral & Surface Hierarchy
-val SlateBackground = Color(0xFFF4F7FA)
+val SlateBackground = Color(0xFFF7F9FB)
 val SlateSurface = Color(0xFFFFFFFF)
-val SlateSurfaceSubtle = Color(0xFFEEF2F6)
-val SlateOutline = Color(0xFFE2E8F0)
-val SlateText = Color(0xFF0F172A)
-val SlateMuted = Color(0xFF475569)
+val SlateSurfaceSubtle = Color(0xFFF1F5F9)
+val SlateOutline = Color(0xFFEAEFF4)
+val SlateText = Color(0xFF111827)
+val SlateMuted = Color(0xFF64748B)
 
 @Immutable
 data class FanaSemanticColors(
@@ -44,7 +47,9 @@ data class FanaSemanticColors(
     val onInfo: Color = Color.White,
     val infoContainer: Color = InfoContainer,
     val surfaceSubtle: Color = SlateSurfaceSubtle,
-    val outlineSubtle: Color = SlateOutline
+    val outlineSubtle: Color = SlateOutline,
+    val heroStart: Color = EmeraldPrimary,
+    val heroEnd: Color = EmeraldDark
 )
 
 val LocalFanaSemanticColors = staticCompositionLocalOf { FanaSemanticColors() }
